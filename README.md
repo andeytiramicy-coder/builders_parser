@@ -16,6 +16,8 @@ python main.py
 
 ```text
 builders_parser/
+├── exports/
+│   └── builders.csv
 ├── builders.csv
 ├── builders.xlsx
 ├── config.py
