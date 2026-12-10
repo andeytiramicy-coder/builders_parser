@@ -5,12 +5,12 @@ from pathlib import Path
 import pandas as pd
 from config import DB_PATH, EXPORT_DIR
 
-
 def _connect(db_path: Path = DB_PATH) -> sqlite3.Connection:
-    conn = sqlite3.connect(db_path)
+    conn = sqlite3.connect(db_path, timeout=30.0)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL;")
+    conn.execute("PRAGMA busy_timeout=30000;")
     return conn
-
 
 def init_db(db_path: Path = DB_PATH) -> None:
     with _connect(db_path) as conn:
@@ -34,11 +34,37 @@ def init_db(db_path: Path = DB_PATH) -> None:
             )
             """
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS search_progress (
+                source TEXT NOT NULL,
+                city TEXT NOT NULL,
+                tag TEXT NOT NULL,
+                PRIMARY KEY (source, city, tag)
+            )
+            """
+        )
         cols = {r[1] for r in conn.execute("PRAGMA table_info(companies)").fetchall()}
         for col in ("website", "email", "telegram", "whatsapp"):
             if col not in cols:
                 conn.execute(f"ALTER TABLE companies ADD COLUMN {col} TEXT DEFAULT ''")
 
+def is_search_done(source: str, city: str, tag: str, db_path: Path = DB_PATH) -> bool:
+    init_db(db_path)
+    with _connect(db_path) as conn:
+        row = conn.execute(
+            "SELECT 1 FROM search_progress WHERE source = ? AND city = ? AND tag = ?",
+            (source, city, tag),
+        ).fetchone()
+        return row is not None
+
+def mark_search_done(source: str, city: str, tag: str, db_path: Path = DB_PATH) -> None:
+    init_db(db_path)
+    with _connect(db_path) as conn:
+        conn.execute(
+            "INSERT OR IGNORE INTO search_progress (source, city, tag) VALUES (?, ?, ?)",
+            (source, city, tag),
+        )
 
 def _join_list(val) -> str:
     if not val:
@@ -47,13 +73,11 @@ def _join_list(val) -> str:
         return ", ".join(str(x).strip() for x in val if str(x).strip())
     return str(val).strip()
 
-
 def save_company(data: dict, db_path: Path = DB_PATH) -> bool:
     url = (data.get("url") or "").strip()
     if not url:
         return False
     init_db(db_path)
-
     with _connect(db_path) as conn:
         cur = conn.execute(
             """
@@ -81,13 +105,21 @@ def save_company(data: dict, db_path: Path = DB_PATH) -> bool:
         )
         return cur.rowcount > 0
 
-
 def get_all_companies(db_path: Path = DB_PATH) -> list[dict]:
     init_db(db_path)
     with _connect(db_path) as conn:
-        rows = conn.execute("SELECT * FROM companies ORDER BY created_at DESC").fetchall()
+        rows = conn.execute(
+            """
+            SELECT * FROM companies
+            ORDER BY
+                (COALESCE(email, '') != '') DESC,
+                (COALESCE(telegram, '') != '') DESC,
+                (COALESCE(website, '') != '') DESC,
+                (COALESCE(phones, '') != '') DESC,
+                created_at DESC
+            """
+        ).fetchall()
         return [dict(r) for r in rows]
-
 
 def export_to_csv(
     rows: list[dict] | None = None,
@@ -106,7 +138,6 @@ def export_to_csv(
         writer.writeheader()
         writer.writerows(records)
     return out_path
-
 
 def export_to_excel(
     rows: list[dict] | None = None,

@@ -11,8 +11,7 @@ from config import (
     SESSION_BREAK_SEC,
     TARGETS_2GIS,
 )
-from storage import init_db, save_company
-
+from storage import init_db, is_search_done, mark_search_done, save_company
 
 def _normalize_phone(raw: str, prefix: str) -> str:
     digits = re.sub(r"\D", "", raw or "")
@@ -23,7 +22,6 @@ def _normalize_phone(raw: str, prefix: str) -> str:
     if not digits.startswith(prefix.lstrip("+")):
         return f"+{digits}" if len(digits) >= 10 else ""
     return f"+{digits}"
-
 
 def _extract_contacts(item: dict, prefix: str) -> tuple[list[str], list[str], str, list[str], list[str], list[str]]:
     phones: list[str] = []
@@ -66,7 +64,6 @@ def _extract_contacts(item: dict, prefix: str) -> tuple[list[str], list[str], st
                 website = link
     return phones, messengers, website, emails, telegrams, whatsapps
 
-
 def _parse_api_payload(payload: dict, domain: str, region: str, city: str, prefix: str) -> int:
     result = payload.get("result") or {}
     items = result.get("items") or []
@@ -98,7 +95,6 @@ def _parse_api_payload(payload: dict, domain: str, region: str, city: str, prefi
             added += 1
     return added
 
-
 async def _scroll_results(page: Page, max_pages: int = 8) -> None:
     for _ in range(max_pages):
         await asyncio.sleep(random.uniform(MIN_DELAY_SEC, MAX_DELAY_SEC))
@@ -111,7 +107,6 @@ async def _scroll_results(page: Page, max_pages: int = 8) -> None:
                 break
         else:
             break
-
 
 async def run_2gis_parser(headless: bool = False) -> None:
     init_db()
@@ -141,7 +136,7 @@ async def run_2gis_parser(headless: bool = False) -> None:
                 if added:
                     total_saved += added
                     batch_counter += added
-                    print(f"[2ГИС] +{added} нов. ({current_meta['city']}) | Всего: {total_saved}")
+                    print(f"[2ГИС] +{added} нов. ({current_meta['city']}) | Всего: {total_saved}", flush=True)
             except Exception:
                 pass
 
@@ -152,27 +147,30 @@ async def run_2gis_parser(headless: bool = False) -> None:
             prefix = info["phone_prefix"]
             for city in info["cities"]:
                 for tag in SEARCH_TAGS:
+                    if is_search_done("2gis", city, tag):
+                        print(f"[Пропуск] Уже собрано: {city} -> '{tag}'", flush=True)
+                        continue
                     current_meta = {"domain": domain, "region": region, "city": city, "prefix": prefix}
                     query = quote(f"{city} {tag}")
                     search_url = f"https://{domain}/search/{query}"
-                    print(f"[2ГИС] Поиск: {region} -> {city} -> '{tag}'")
+                    print(f"[2ГИС] Поиск: {region} -> {city} -> '{tag}'", flush=True)
                     try:
                         await page.goto(search_url, wait_until="domcontentloaded", timeout=45000)
                         await _scroll_results(page, max_pages=6)
+                        mark_search_done("2gis", city, tag)
                     except Exception as e:
-                        print(f"[2ГИС] Ошибка на {city} ({tag}): {e}")
+                        print(f"[2ГИС] Ошибка на {city} ({tag}): {e}", flush=True)
 
                     if batch_counter >= SESSION_BATCH_SIZE:
                         pause = random.uniform(*SESSION_BREAK_SEC)
-                        print(f"[2ГИС] Пауза серии {int(pause)} сек...")
+                        print(f"[2ГИС] Пауза серии {int(pause)} сек...", flush=True)
                         batch_counter = 0
                         await asyncio.sleep(pause)
                     else:
                         await asyncio.sleep(random.uniform(MIN_DELAY_SEC, MAX_DELAY_SEC))
 
         await browser.close()
-    print(f"[2ГИС] Сбор завершён. Новых записей: {total_saved}")
-
+    print(f"[2ГИС] Сбор завершён. Новых записей: {total_saved}", flush=True)
 
 if __name__ == "__main__":
     asyncio.run(run_2gis_parser(headless=False))
