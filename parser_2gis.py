@@ -153,8 +153,9 @@ async def run_2gis_parser(headless: bool = False) -> None:
                 print(f"[Город {c_idx}/{total_cities}] {city} — уже пройден ({len(SEARCH_TAGS)} тегов).", flush=True)
                 continue
             for t_idx, tag in enumerate(pending, 1):
-                current_meta = {"domain": domain, "region": region, "city": city, "prefix": prefix}
-                search_url = f"https://{domain}/search/{quote(f'{city} {tag}')}"
+                actual_domain = "2gis.ru" if domain == "2gis.uz" else domain
+                current_meta = {"domain": actual_domain, "region": region, "city": city, "prefix": prefix}
+                search_url = f"https://{actual_domain}/search/{quote(f'{city} {tag}')}"
                 print(f"[Город {c_idx}/{total_cities} | Тег {t_idx}/{len(pending)}] {region} -> {city} -> '{tag}'", flush=True)
                 try:
                     await page.goto(search_url, wait_until="domcontentloaded", timeout=45000)
