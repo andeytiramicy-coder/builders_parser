@@ -7,15 +7,18 @@ from pathlib import Path
 
 EMAIL_RE = re.compile(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,10}")
 TG_RE = re.compile(r"(?:https?://)?(?:t\.me|telegram\.me)/([a-zA-Z0-9_]{3,32})", re.I)
+TG_USER_RE = re.compile(r"(?:telegram|телеграм|тг)[^a-zA-Z0-9_@]{0,12}@([a-zA-Z0-9_]{4,32})", re.I)
 WA_RE = re.compile(r"(?:https?://)?(?:wa\.me|api\.whatsapp\.com/send\?phone=|whatsapp\.com)/?([0-9+]{7,20})", re.I)
 HREF_RE = re.compile(r'href=["\'](https?://[^"\'\s<>]+)["\']', re.I)
+URL_RE = re.compile(r'https?://[a-zA-Z0-9.-]+\.[a-zA-Z]{2,10}[^"\'\s<>\\]*', re.I)
 
-BAD_EXT = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".woff", ".woff2", ".ttf", ".css", ".js", ".ico")
-BAD_TG = {"share", "joinchat", "s", "iv", "proxy", "socks", "addstickers"}
+BAD_EXT = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".woff", ".woff2", ".ttf", ".css", ".js", ".ico", ".json", ".xml")
+BAD_TG = {"share", "joinchat", "s", "iv", "proxy", "socks", "addstickers", "2gis", "yandex"}
 SKIP_DOMAINS = (
-    "2gis.", "yandex.", "ya.ru", "google.", "vk.com", "instagram.com",
-    "facebook.com", "youtube.com", "youtu.be", "apple.com", "play.google",
-    "t.me", "telegram.me", "wa.me", "whatsapp.com", "viber.com", "ok.ru", "w3.org",
+    "2gis.", "yandex.", "ya.ru", "google.", "gstatic.", "yastatic.", "vk.com",
+    "instagram.com", "facebook.com", "youtube.com", "youtu.be", "apple.com",
+    "play.google", "t.me", "telegram.me", "wa.me", "whatsapp.com", "viber.com",
+    "ok.ru", "w3.org", "schema.org", "sentry.io", "doubleclick.net", "mail.ru",
 )
 CONTACT_SLUGS = ("", "/contacts", "/contact", "/kontakty", "/o-kompanii", "/about")
 
@@ -38,9 +41,9 @@ def _fetch_html(url: str, timeout: float = 5.0) -> str:
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             ctype = resp.headers.get("Content-Type", "")
-            if "text" not in ctype and "html" not in ctype and ctype != "":
+            if "text" not in ctype and "html" not in ctype and "json" not in ctype and ctype != "":
                 return ""
-            return resp.read(450_000).decode("utf-8", errors="ignore")
+            return resp.read(500_000).decode("utf-8", errors="ignore")
     except Exception:
         return ""
 
@@ -48,13 +51,13 @@ def extract_contacts_from_html(html: str) -> dict[str, str]:
     emails: list[str] = []
     for m in EMAIL_RE.findall(html):
         low = m.lower()
-        if any(low.endswith(ext) for ext in BAD_EXT):
+        if any(low.endswith(ext) for ext in BAD_EXT) or "2gis" in low or "yandex" in low or "example" in low:
             continue
         if low not in emails:
             emails.append(low)
 
     tgs: list[str] = []
-    for handle in TG_RE.findall(html):
+    for handle in TG_RE.findall(html) + TG_USER_RE.findall(html):
         if handle.lower() in BAD_TG:
             continue
         link = f"https://t.me{handle}"
@@ -82,13 +85,15 @@ def scrape_card_page(card_url: str, timeout: float = 5.0) -> dict[str, str]:
 
     contacts = extract_contacts_from_html(html)
     website = ""
-    for href in HREF_RE.findall(html):
-        low = href.lower()
+    candidates = HREF_RE.findall(html) + URL_RE.findall(html)
+    for raw_url in candidates:
+        clean = raw_url.rstrip("/.,;)")
+        low = clean.lower()
         if any(bad in low for bad in SKIP_DOMAINS):
             continue
         if any(low.endswith(ext) for ext in BAD_EXT):
             continue
-        website = href.rstrip("/")
+        website = clean
         break
 
     contacts["website"] = website
@@ -153,23 +158,25 @@ def enrich_database(db_path: Path | str = "builders.db", max_workers: int = 8) -
 
     updated = 0
 
-    # Этап 1: дозагрузка карточек организаций по url, если сайт ещё не заполнен
     if "url" in cols:
         card_rows = con.execute(
             f"SELECT {pk_col}, url FROM {table} "
             f"WHERE url IS NOT NULL AND TRIM(url) != '' AND COALESCE({site_col}, '') = ''"
         ).fetchall()
-        if card_rows:
-            print(f"[Обогащение] Проверка карточек без сайта: {len(card_rows)} шт...")
+        total_cards = len(card_rows)
+        if total_cards:
+            print(f"[Обогащение] Проверка карточек без сайта: {total_cards} шт...", flush=True)
+            done = 0
             with ThreadPoolExecutor(max_workers=max_workers) as pool:
                 f_cards = {pool.submit(scrape_card_page, u): rid for rid, u in card_rows}
                 for fut in as_completed(f_cards):
+                    done += 1
                     rid = f_cards[fut]
                     try:
                         res = fut.result()
                     except Exception:
-                        continue
-                    if res["website"] or res["email"] or res["telegram"] or res["whatsapp"]:
+                        res = {}
+                    if res.get("website") or res.get("email") or res.get("telegram") or res.get("whatsapp"):
                         con.execute(
                             f"UPDATE {table} SET "
                             f"{site_col} = CASE WHEN COALESCE({site_col},'')='' THEN ? ELSE {site_col} END, "
@@ -180,28 +187,29 @@ def enrich_database(db_path: Path | str = "builders.db", max_workers: int = 8) -
                             (res["website"], res["email"], res["telegram"], res["whatsapp"], rid),
                         )
                         updated += 1
-                        if updated % 20 == 0:
-                            con.commit()
-            con.commit()
+                    if done % 25 == 0 or done == total_cards:
+                        con.commit()
+                        print(f"[Обогащение] Карточки: {done}/{total_cards} | Найдено сайтов/контактов: {updated}", flush=True)
 
-    # Этап 2: обход найденных сайтов компаний для сбора email, Telegram и WhatsApp
     site_rows = con.execute(
         f"SELECT {pk_col}, {site_col} FROM {table} "
         f"WHERE {site_col} IS NOT NULL AND TRIM({site_col}) != '' "
         f"AND (COALESCE(email, '') = '' OR COALESCE(telegram, '') = '')"
     ).fetchall()
-
-    if site_rows:
-        print(f"[Обогащение] Обход сайтов компаний: {len(site_rows)} шт...")
+    total_sites = len(site_rows)
+    if total_sites:
+        print(f"[Обогащение] Обход сайтов компаний: {total_sites} шт...", flush=True)
+        done = 0
         with ThreadPoolExecutor(max_workers=max_workers) as pool:
             f_sites = {pool.submit(scrape_site_contacts, site): rid for rid, site in site_rows}
             for fut in as_completed(f_sites):
+                done += 1
                 rid = f_sites[fut]
                 try:
                     res = fut.result()
                 except Exception:
-                    continue
-                if res["email"] or res["telegram"] or res["whatsapp"]:
+                    res = {}
+                if res.get("email") or res.get("telegram") or res.get("whatsapp"):
                     con.execute(
                         f"UPDATE {table} SET "
                         f"email = CASE WHEN COALESCE(email,'')='' THEN ? ELSE email END, "
@@ -211,8 +219,9 @@ def enrich_database(db_path: Path | str = "builders.db", max_workers: int = 8) -
                         (res["email"], res["telegram"], res["whatsapp"], rid),
                     )
                     updated += 1
-                    if updated % 20 == 0:
-                        con.commit()
+                if done % 25 == 0 or done == total_sites:
+                    con.commit()
+                    print(f"[Обогащение] Сайты: {done}/{total_sites} | Найдено контактов: {updated}", flush=True)
 
     con.commit()
     con.close()
@@ -220,4 +229,4 @@ def enrich_database(db_path: Path | str = "builders.db", max_workers: int = 8) -
 
 if __name__ == "__main__":
     count = enrich_database(Path(__file__).parent / "builders.db")
-    print(f"Обогащено записей: {count}")
+    print(f"Обогащено записей: {count}", flush=True)
