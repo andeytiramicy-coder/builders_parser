@@ -9,14 +9,16 @@ EMAIL_RE = re.compile(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,10}")
 TG_RE = re.compile(r"(?:https?://)?(?:t\.me|telegram\.me)/([a-zA-Z0-9_]{3,32})", re.I)
 TG_AT_RE = re.compile(r"(?:telegram|телеграм|тг)[^a-zA-Z0-9_@]{0,12}@([a-zA-Z0-9_]{4,32})", re.I)
 WA_RE = re.compile(r"(?:https?://)?(?:wa\.me|api\.whatsapp\.com/send\?phone=|whatsapp\.com)/?([0-9+]{7,20})", re.I)
-URL_RE = re.compile(r'https?://[a-zA-Z0-9.-]+\.[a-zA-Z]{2,10}[^"\'\s<>\\]*', re.I)
+PHONE_RE = re.compile(r"(?:\+7|\+998|\+996|8)[\s\-\(\)‒–—]*\d{2,3}[\s\-\(\)‒–—]*\d{2,3}[\s\-‒–—]*\d{2}[\s\-‒–—]*\d{2}")
+SITE_RE = re.compile(r"(?:https?://|www\.)?[a-zA-Z0-9][a-zA-Z0-9-]{1,40}\.(?:kz|ru|uz|kg|com|org|net|group)(?:/[^\s\"'<>\\]*)?", re.I)
 
 BAD_EXT = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".woff", ".woff2", ".ttf", ".css", ".js", ".ico", ".json", ".xml")
 BAD_TG = {"share", "joinchat", "s", "iv", "proxy", "socks", "addstickers", "2gis", "yandex"}
 SKIP_DOMAINS = (
     "2gis.", "yandex.", "ya.ru", "google.", "gstatic.", "yastatic.", "vk.com",
     "instagram.com", "facebook.com", "youtube.com", "youtu.be", "apple.com",
-    "play.google", "t.me", "telegram.me", "wa.me", "whatsapp.com", "viber.com", "w3.org", "schema.org",
+    "play.google", "t.me", "telegram.me", "wa.me", "whatsapp.com", "viber.com",
+    "w3.org", "schema.org", "gmail.com", "mail.ru", "list.ru", "bk.ru", "inbox.ru",
 )
 
 def extract_contacts(text: str) -> dict[str, str]:
@@ -30,11 +32,15 @@ def extract_contacts(text: str) -> dict[str, str]:
     was = list(dict.fromkeys(
         f"https://wa.me{re.sub(r'\D', '', p)}" for p in WA_RE.findall(text) if len(re.sub(r"\D", "", p)) >= 8
     ))
-    website = next((
-        u.rstrip("/.,;)") for u in URL_RE.findall(text)
-        if not any(b in u.lower() for b in SKIP_DOMAINS) and not any(u.lower().endswith(e) for e in BAD_EXT)
-    ), "")
-    return {"website": website, "email": ", ".join(emails[:3]), "telegram": ", ".join(tgs[:2]), "whatsapp": ", ".join(was[:2])}
+    phones = list(dict.fromkeys("+" + re.sub(r"\D", "", p) for p in PHONE_RE.findall(text) if len(re.sub(r"\D", "", p)) >= 10))
+    website = ""
+    for raw in SITE_RE.findall(text):
+        u = raw.rstrip("/.,;)")
+        if "@" in u or any(b in u.lower() for b in SKIP_DOMAINS) or any(u.lower().endswith(e) for e in BAD_EXT):
+            continue
+        website = u if u.startswith(("http://", "https://")) else "https://" + u
+        break
+    return {"website": website, "email": ", ".join(emails[:3]), "telegram": ", ".join(tgs[:2]), "whatsapp": ", ".join(was[:2]), "phones": ", ".join(phones[:3])}
 
 async def enrich_cards_playwright(
     db_path: Path, table: str, pk_col: str, site_col: str, card_rows: list[tuple[int, str]], tabs: int = 3
@@ -63,7 +69,7 @@ async def enrich_cards_playwright(
                 blobs: list[str] = []
 
                 async def on_resp(resp) -> None:
-                    if any(k in resp.url for k in ("catalog.api.2gis", "yandex.", "search", "byid")) and "json" in (resp.headers.get("content-type") or "").lower():
+                    if "catalog.api.2gis" in resp.url and "json" in (resp.headers.get("content-type") or "").lower():
                         try:
                             blobs.append(json.dumps(await resp.json(), ensure_ascii=False))
                         except Exception:
@@ -72,11 +78,15 @@ async def enrich_cards_playwright(
                 page.on("response", on_resp)
                 try:
                     await page.goto(url, wait_until="domcontentloaded", timeout=25000)
-                    await page.wait_for_timeout(1600)
+                    try:
+                        await page.locator("text=Показать телефон").first.click(timeout=1500)
+                    except Exception:
+                        pass
+                    await page.wait_for_timeout(2200)
                     hrefs = await page.eval_on_selector_all("a[href]", "els => els.map(e => e.href)")
                     res = extract_contacts("\n".join(hrefs) + "\n" + await page.inner_text("body") + "\n" + "\n".join(blobs))
                 except Exception:
-                    res = {"website": "", "email": "", "telegram": "", "whatsapp": ""}
+                    res = {"website": "", "email": "", "telegram": "", "whatsapp": "", "phones": ""}
                 finally:
                     page.remove_listener("response", on_resp)
 
@@ -86,8 +96,9 @@ async def enrich_cards_playwright(
                         f"UPDATE {table} SET {site_col}=CASE WHEN COALESCE({site_col},'')='' THEN ? ELSE {site_col} END, "
                         f"email=CASE WHEN COALESCE(email,'')='' THEN ? ELSE email END, "
                         f"telegram=CASE WHEN COALESCE(telegram,'')='' THEN ? ELSE telegram END, "
-                        f"whatsapp=CASE WHEN COALESCE(whatsapp,'')='' THEN ? ELSE whatsapp END WHERE {pk_col}=?",
-                        (res["website"], res["email"], res["telegram"], res["whatsapp"], rid),
+                        f"whatsapp=CASE WHEN COALESCE(whatsapp,'')='' THEN ? ELSE whatsapp END, "
+                        f"phones=CASE WHEN COALESCE(phones,'')='' THEN ? ELSE phones END WHERE {pk_col}=?",
+                        (res["website"], res["email"], res["telegram"], res["whatsapp"], res["phones"], rid),
                     )
                     state["updated"] += 1
                 if state["done"] % 10 == 0 or state["done"] == total:
