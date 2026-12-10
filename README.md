@@ -20,6 +20,7 @@ builders_parser/
 │   └── builders.csv
 ├── builders.csv
 ├── builders.xlsx
+├── card_scraper.py
 ├── config.py
 ├── contacts_enricher.py
 ├── main.py
