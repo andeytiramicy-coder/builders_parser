@@ -1,8 +1,9 @@
 import asyncio
-from config import STOP_CATEGORY_WORDS
+from config import DB_PATH, STOP_CATEGORY_WORDS
+from contacts_enricher import enrich_database
 from parser_2gis import run_2gis_parser
 from parser_yandex import run_yandex_parser
-from storage import export_to_excel, get_all_companies
+from storage import export_to_csv, export_to_excel, get_all_companies
 
 
 def _split_phones(raw: str) -> list[str]:
@@ -37,9 +38,10 @@ def clean_and_export() -> None:
 
         cleaned.append(row)
 
-    out_file = export_to_excel(cleaned)
+    csv_file = export_to_csv(cleaned, filename="builders.csv")
+    xlsx_file = export_to_excel(cleaned)
     print(f"Всего в БД: {len(rows)} | Отсеяно по рубрикам: {skipped_stop} | Дублей по тел.: {skipped_dup}")
-    print(f"Готово к рассылке: {len(cleaned)} компаний -> {out_file}")
+    print(f"Готово к рассылке: {len(cleaned)} компаний -> {csv_file} и {xlsx_file}")
 
 
 def menu() -> None:
@@ -47,15 +49,27 @@ def menu() -> None:
         print("\n=== BUILDERS PARSER ===")
         print("1 — Парсинг 2ГИС (Казахстан, Узбекистан, Киргизия)")
         print("2 — Парсинг Яндекс Карт (Крым, ДНР, ЛНР, Запорожская обл.)")
-        print("3 — Очистка базы от дублей и выгрузка в Excel")
+        print("3 — Дообогатить контакты с сайтов (Email, Telegram, WhatsApp)")
+        print("4 — Очистка базы от дублей и выгрузка в CSV + Excel")
         print("0 — Выход")
         choice = input("Выберите действие: ").strip()
 
         if choice == "1":
             asyncio.run(run_2gis_parser(headless=False))
+            added = enrich_database(DB_PATH)
+            print(f"[Обогащение] Дополнено контактов с сайтов: {added}")
+            export_to_csv(filename="builders.csv")
         elif choice == "2":
             asyncio.run(run_yandex_parser())
+            added = enrich_database(DB_PATH)
+            print(f"[Обогащение] Дополнено контактов с сайтов: {added}")
+            export_to_csv(filename="builders.csv")
         elif choice == "3":
+            added = enrich_database(DB_PATH)
+            print(f"[Обогащение] Дополнено записей с сайтов: {added}")
+            csv_file = export_to_csv(filename="builders.csv")
+            print(f"Актуальный CSV сохранён: {csv_file}")
+        elif choice == "4":
             clean_and_export()
         elif choice == "0":
             break

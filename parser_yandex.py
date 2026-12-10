@@ -64,14 +64,31 @@ def _extract_from_json(payload: dict, region: str, city: str) -> int:
                 phones.append(norm)
 
         messengers: list[str] = []
+        telegrams: list[str] = []
+        whatsapps: list[str] = []
+        emails: list[str] = []
         website = ""
         for link in item.get("links") or item.get("urls") or []:
             href = link.get("href") or link.get("url") or (link if isinstance(link, str) else "")
             href = str(href).strip()
             low = href.lower()
-            if any(k in low for k in ("wa.me", "whatsapp", "t.me", "telegram", "viber")):
+            if "t.me/" in low or "telegram.me/" in low:
+                if href not in telegrams:
+                    telegrams.append(href)
                 if href not in messengers:
                     messengers.append(href)
+            elif "wa.me/" in low or "whatsapp.com" in low:
+                if href not in whatsapps:
+                    whatsapps.append(href)
+                if href not in messengers:
+                    messengers.append(href)
+            elif "viber" in low:
+                if href not in messengers:
+                    messengers.append(href)
+            elif low.startswith("mailto:"):
+                em = low.replace("mailto:", "").strip()
+                if em and em not in emails:
+                    emails.append(em)
             elif href.startswith("http") and "yandex." not in low and not website:
                 website = href
 
@@ -94,6 +111,9 @@ def _extract_from_json(payload: dict, region: str, city: str) -> int:
             "phones": phones,
             "messengers": messengers,
             "website": website,
+            "email": emails,
+            "telegram": telegrams,
+            "whatsapp": whatsapps,
             "address": str(addr or "").strip(),
         }
         if save_company(rec):

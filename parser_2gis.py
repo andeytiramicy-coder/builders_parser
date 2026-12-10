@@ -25,9 +25,12 @@ def _normalize_phone(raw: str, prefix: str) -> str:
     return f"+{digits}"
 
 
-def _extract_contacts(item: dict, prefix: str) -> tuple[list[str], list[str], str]:
+def _extract_contacts(item: dict, prefix: str) -> tuple[list[str], list[str], str, list[str], list[str], list[str]]:
     phones: list[str] = []
     messengers: list[str] = []
+    emails: list[str] = []
+    telegrams: list[str] = []
+    whatsapps: list[str] = []
     website = ""
 
     for group in item.get("contact_groups") or []:
@@ -35,20 +38,33 @@ def _extract_contacts(item: dict, prefix: str) -> tuple[list[str], list[str], st
             ctype = (contact.get("type") or "").lower()
             val = (contact.get("value") or "").strip()
             url = (contact.get("url") or "").strip()
+            link = url or val
+            low = link.lower()
+
             if ctype == "phone":
                 norm = _normalize_phone(val, prefix)
                 if norm and norm not in phones:
                     phones.append(norm)
-            elif ctype in ("whatsapp", "telegram", "viber"):
-                link = url or val
+            elif ctype == "email" or ("@" in val and "." in val and "http" not in low):
+                em = val.lower()
+                if em not in emails:
+                    emails.append(em)
+            elif ctype == "telegram" or "t.me/" in low or "telegram.me/" in low:
+                if link and link not in telegrams:
+                    telegrams.append(link)
+                if link and link not in messengers:
+                    messengers.append(link)
+            elif ctype == "whatsapp" or "wa.me/" in low or "whatsapp.com" in low:
+                if link and link not in whatsapps:
+                    whatsapps.append(link)
+                if link and link not in messengers:
+                    messengers.append(link)
+            elif ctype in ("viber", "vk", "instagram"):
                 if link and link not in messengers:
                     messengers.append(link)
             elif ctype == "website" and not website:
-                website = url or val
-            elif any(m in url.lower() for m in ("wa.me", "whatsapp", "t.me", "telegram")):
-                if url not in messengers:
-                    messengers.append(url)
-    return phones, messengers, website
+                website = link
+    return phones, messengers, website, emails, telegrams, whatsapps
 
 
 def _parse_api_payload(payload: dict, domain: str, region: str, city: str, prefix: str) -> int:
@@ -61,7 +77,7 @@ def _parse_api_payload(payload: dict, domain: str, region: str, city: str, prefi
         if not org_id or not name:
             continue
         rubrics = [r.get("name", "") for r in (item.get("rubrics") or []) if r.get("name")]
-        phones, messengers, website = _extract_contacts(item, prefix)
+        phones, messengers, website, emails, telegrams, whatsapps = _extract_contacts(item, prefix)
         address = (item.get("address_name") or item.get("full_address_name") or "").strip()
         record = {
             "url": f"https://{domain}/firm/{org_id}",
@@ -73,6 +89,9 @@ def _parse_api_payload(payload: dict, domain: str, region: str, city: str, prefi
             "phones": phones,
             "messengers": messengers,
             "website": website,
+            "email": emails,
+            "telegram": telegrams,
+            "whatsapp": whatsapps,
             "address": address,
         }
         if save_company(record):

@@ -1,6 +1,7 @@
+import csv
+import sqlite3
 from datetime import datetime
 from pathlib import Path
-import sqlite3
 import pandas as pd
 from config import DB_PATH, EXPORT_DIR
 
@@ -25,11 +26,26 @@ def init_db(db_path: Path = DB_PATH) -> None:
                 phones TEXT,
                 messengers TEXT,
                 website TEXT,
+                email TEXT DEFAULT '',
+                telegram TEXT DEFAULT '',
+                whatsapp TEXT DEFAULT '',
                 address TEXT,
                 created_at TEXT
             )
             """
         )
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(companies)").fetchall()}
+        for col in ("website", "email", "telegram", "whatsapp"):
+            if col not in cols:
+                conn.execute(f"ALTER TABLE companies ADD COLUMN {col} TEXT DEFAULT ''")
+
+
+def _join_list(val) -> str:
+    if not val:
+        return ""
+    if isinstance(val, (list, tuple, set)):
+        return ", ".join(str(x).strip() for x in val if str(x).strip())
+    return str(val).strip()
 
 
 def save_company(data: dict, db_path: Path = DB_PATH) -> bool:
@@ -37,20 +53,14 @@ def save_company(data: dict, db_path: Path = DB_PATH) -> bool:
     if not url:
         return False
     init_db(db_path)
-    phones = data.get("phones") or ""
-    if isinstance(phones, (list, tuple, set)):
-        phones = ", ".join(str(p).strip() for p in phones if str(p).strip())
-    messengers = data.get("messengers") or ""
-    if isinstance(messengers, (list, tuple, set)):
-        messengers = ", ".join(str(m).strip() for m in messengers if str(m).strip())
 
     with _connect(db_path) as conn:
         cur = conn.execute(
             """
             INSERT OR IGNORE INTO companies (
                 url, source, region, city, name, category,
-                phones, messengers, website, address, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                phones, messengers, website, email, telegram, whatsapp, address, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 url,
@@ -59,9 +69,12 @@ def save_company(data: dict, db_path: Path = DB_PATH) -> bool:
                 data.get("city", ""),
                 data.get("name", ""),
                 data.get("category", ""),
-                phones,
-                messengers,
-                data.get("website", ""),
+                _join_list(data.get("phones")),
+                _join_list(data.get("messengers")),
+                _join_list(data.get("website")),
+                _join_list(data.get("email")),
+                _join_list(data.get("telegram")),
+                _join_list(data.get("whatsapp")),
                 data.get("address", ""),
                 datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             ),
@@ -74,6 +87,25 @@ def get_all_companies(db_path: Path = DB_PATH) -> list[dict]:
     with _connect(db_path) as conn:
         rows = conn.execute("SELECT * FROM companies ORDER BY created_at DESC").fetchall()
         return [dict(r) for r in rows]
+
+
+def export_to_csv(
+    rows: list[dict] | None = None,
+    filename: str = "builders.csv",
+    db_path: Path = DB_PATH,
+) -> Path:
+    EXPORT_DIR.mkdir(parents=True, exist_ok=True)
+    records = rows if rows is not None else get_all_companies(db_path)
+    out_path = EXPORT_DIR / filename
+    if not records:
+        out_path.write_text("", encoding="utf-8-sig")
+        return out_path
+    headers = list(records[0].keys())
+    with out_path.open("w", newline="", encoding="utf-8-sig") as f:
+        writer = csv.DictWriter(f, fieldnames=headers, delimiter=";")
+        writer.writeheader()
+        writer.writerows(records)
+    return out_path
 
 
 def export_to_excel(
