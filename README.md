@@ -24,8 +24,6 @@ builders_parser/
 │   ├── preview.csv
 │   └── preview.xlsx
 ├── builders.csv
-├── builders.db-shm
-├── builders.db-wal
 ├── builders.xlsx
 ├── card_scraper.py
 ├── config.py
@@ -37,5 +35,6 @@ builders_parser/
 ├── parser_yandex.py
 ├── README.md
 ├── requirements.txt
+├── reset_tashkent.py
 └── storage.py
 ```
