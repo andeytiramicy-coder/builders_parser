@@ -4,40 +4,45 @@ import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
-from typing import Iterable
 
 EMAIL_RE = re.compile(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,10}")
 TG_RE = re.compile(r"(?:https?://)?(?:t\.me|telegram\.me)/([a-zA-Z0-9_]{3,32})", re.I)
 WA_RE = re.compile(r"(?:https?://)?(?:wa\.me|api\.whatsapp\.com/send\?phone=|whatsapp\.com)/?([0-9+]{7,20})", re.I)
+HREF_RE = re.compile(r'href=["\'](https?://[^"\'\s<>]+)["\']', re.I)
 
-BAD_EXT = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".woff", ".woff2", ".ttf", ".css", ".js")
+BAD_EXT = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".woff", ".woff2", ".ttf", ".css", ".js", ".ico")
 BAD_TG = {"share", "joinchat", "s", "iv", "proxy", "socks", "addstickers"}
+SKIP_DOMAINS = (
+    "2gis.", "yandex.", "ya.ru", "google.", "vk.com", "instagram.com",
+    "facebook.com", "youtube.com", "youtu.be", "apple.com", "play.google",
+    "t.me", "telegram.me", "wa.me", "whatsapp.com", "viber.com", "ok.ru", "w3.org",
+)
 CONTACT_SLUGS = ("", "/contacts", "/contact", "/kontakty", "/o-kompanii", "/about")
 
-
 def _normalize_url(raw: str) -> str:
-    url = raw.strip()
+    url = (raw or "").strip()
     if not url:
         return ""
     if not url.startswith(("http://", "https://")):
         url = "https://" + url
     return url.rstrip("/")
 
-
 def _fetch_html(url: str, timeout: float = 5.0) -> str:
     req = urllib.request.Request(
         url,
-        headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0 Safari/537.36"},
+        headers={
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0 Safari/537.36",
+            "Accept-Language": "ru-RU,ru;q=0.9,en;q=0.8",
+        },
     )
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             ctype = resp.headers.get("Content-Type", "")
             if "text" not in ctype and "html" not in ctype and ctype != "":
                 return ""
-            return resp.read(350_000).decode("utf-8", errors="ignore")
+            return resp.read(450_000).decode("utf-8", errors="ignore")
     except Exception:
         return ""
-
 
 def extract_contacts_from_html(html: str) -> dict[str, str]:
     emails: list[str] = []
@@ -70,6 +75,24 @@ def extract_contacts_from_html(html: str) -> dict[str, str]:
         "whatsapp": ", ".join(was[:2]),
     }
 
+def scrape_card_page(card_url: str, timeout: float = 5.0) -> dict[str, str]:
+    html = _fetch_html(card_url, timeout=timeout)
+    if not html:
+        return {"website": "", "email": "", "telegram": "", "whatsapp": ""}
+
+    contacts = extract_contacts_from_html(html)
+    website = ""
+    for href in HREF_RE.findall(html):
+        low = href.lower()
+        if any(bad in low for bad in SKIP_DOMAINS):
+            continue
+        if any(low.endswith(ext) for ext in BAD_EXT):
+            continue
+        website = href.rstrip("/")
+        break
+
+    contacts["website"] = website
+    return contacts
 
 def scrape_site_contacts(website: str, timeout: float = 5.0) -> dict[str, str]:
     base = _normalize_url(website)
@@ -104,7 +127,6 @@ def scrape_site_contacts(website: str, timeout: float = 5.0) -> dict[str, str]:
         "whatsapp": ", ".join(agg_wa[:2]),
     }
 
-
 def _ensure_columns(con: sqlite3.Connection, table: str) -> set[str]:
     cols = {row[1] for row in con.execute(f"PRAGMA table_info({table})").fetchall()}
     for col in ("website", "email", "telegram", "whatsapp"):
@@ -113,7 +135,6 @@ def _ensure_columns(con: sqlite3.Connection, table: str) -> set[str]:
             cols.add(col)
     con.commit()
     return cols
-
 
 def enrich_database(db_path: Path | str = "builders.db", max_workers: int = 8) -> int:
     con = sqlite3.connect(str(db_path))
@@ -130,44 +151,73 @@ def enrich_database(db_path: Path | str = "builders.db", max_workers: int = 8) -
         con.close()
         return 0
 
-    rows: Iterable[tuple[int, str]] = con.execute(
+    updated = 0
+
+    # Этап 1: дозагрузка карточек организаций по url, если сайт ещё не заполнен
+    if "url" in cols:
+        card_rows = con.execute(
+            f"SELECT {pk_col}, url FROM {table} "
+            f"WHERE url IS NOT NULL AND TRIM(url) != '' AND COALESCE({site_col}, '') = ''"
+        ).fetchall()
+        if card_rows:
+            print(f"[Обогащение] Проверка карточек без сайта: {len(card_rows)} шт...")
+            with ThreadPoolExecutor(max_workers=max_workers) as pool:
+                f_cards = {pool.submit(scrape_card_page, u): rid for rid, u in card_rows}
+                for fut in as_completed(f_cards):
+                    rid = f_cards[fut]
+                    try:
+                        res = fut.result()
+                    except Exception:
+                        continue
+                    if res["website"] or res["email"] or res["telegram"] or res["whatsapp"]:
+                        con.execute(
+                            f"UPDATE {table} SET "
+                            f"{site_col} = CASE WHEN COALESCE({site_col},'')='' THEN ? ELSE {site_col} END, "
+                            f"email = CASE WHEN COALESCE(email,'')='' THEN ? ELSE email END, "
+                            f"telegram = CASE WHEN COALESCE(telegram,'')='' THEN ? ELSE telegram END, "
+                            f"whatsapp = CASE WHEN COALESCE(whatsapp,'')='' THEN ? ELSE whatsapp END "
+                            f"WHERE {pk_col} = ?",
+                            (res["website"], res["email"], res["telegram"], res["whatsapp"], rid),
+                        )
+                        updated += 1
+                        if updated % 20 == 0:
+                            con.commit()
+            con.commit()
+
+    # Этап 2: обход найденных сайтов компаний для сбора email, Telegram и WhatsApp
+    site_rows = con.execute(
         f"SELECT {pk_col}, {site_col} FROM {table} "
         f"WHERE {site_col} IS NOT NULL AND TRIM({site_col}) != '' "
         f"AND (COALESCE(email, '') = '' OR COALESCE(telegram, '') = '')"
     ).fetchall()
 
-    tasks = list(rows)
-    if not tasks:
-        con.close()
-        return 0
-
-    updated = 0
-    with ThreadPoolExecutor(max_workers=max_workers) as pool:
-        future_map = {pool.submit(scrape_site_contacts, site): row_id for row_id, site in tasks}
-        for fut in as_completed(future_map):
-            row_id = future_map[fut]
-            try:
-                res = fut.result()
-            except Exception:
-                continue
-            if res["email"] or res["telegram"] or res["whatsapp"]:
-                con.execute(
-                    f"UPDATE {table} SET "
-                    f"email = CASE WHEN COALESCE(email,'')='' THEN ? ELSE email END, "
-                    f"telegram = CASE WHEN COALESCE(telegram,'')='' THEN ? ELSE telegram END, "
-                    f"whatsapp = CASE WHEN COALESCE(whatsapp,'')='' THEN ? ELSE whatsapp END "
-                    f"WHERE {pk_col} = ?",
-                    (res["email"], res["telegram"], res["whatsapp"], row_id),
-                )
-                updated += 1
-                if updated % 20 == 0:
-                    con.commit()
+    if site_rows:
+        print(f"[Обогащение] Обход сайтов компаний: {len(site_rows)} шт...")
+        with ThreadPoolExecutor(max_workers=max_workers) as pool:
+            f_sites = {pool.submit(scrape_site_contacts, site): rid for rid, site in site_rows}
+            for fut in as_completed(f_sites):
+                rid = f_sites[fut]
+                try:
+                    res = fut.result()
+                except Exception:
+                    continue
+                if res["email"] or res["telegram"] or res["whatsapp"]:
+                    con.execute(
+                        f"UPDATE {table} SET "
+                        f"email = CASE WHEN COALESCE(email,'')='' THEN ? ELSE email END, "
+                        f"telegram = CASE WHEN COALESCE(telegram,'')='' THEN ? ELSE telegram END, "
+                        f"whatsapp = CASE WHEN COALESCE(whatsapp,'')='' THEN ? ELSE whatsapp END "
+                        f"WHERE {pk_col} = ?",
+                        (res["email"], res["telegram"], res["whatsapp"], rid),
+                    )
+                    updated += 1
+                    if updated % 20 == 0:
+                        con.commit()
 
     con.commit()
     con.close()
     return updated
 
-
 if __name__ == "__main__":
     count = enrich_database(Path(__file__).parent / "builders.db")
-    print(f"Обогащено записей с сайтов: {count}")
+    print(f"Обогащено записей: {count}")
