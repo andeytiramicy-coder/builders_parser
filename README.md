@@ -17,6 +17,7 @@ python main.py
 ```text
 builders_parser/
 ├── config.py
+├── main.py
 ├── parser_2gis.py
 ├── parser_yandex.py
 ├── README.md
