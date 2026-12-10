@@ -17,8 +17,11 @@ python main.py
 ```text
 builders_parser/
 ├── exports/
-│   └── builders.csv
+│   ├── builders.csv
+│   ├── preview.csv
+│   └── preview.xlsx
 ├── builders.csv
+├── builders.db-journal
 ├── builders.xlsx
 ├── card_scraper.py
 ├── config.py
