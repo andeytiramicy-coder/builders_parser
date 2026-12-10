@@ -18,6 +18,7 @@ python main.py
 builders_parser/
 ├── config.py
 ├── parser_2gis.py
+├── parser_yandex.py
 ├── README.md
 ├── requirements.txt
 └── storage.py
