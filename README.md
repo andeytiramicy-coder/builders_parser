@@ -17,15 +17,15 @@ python main.py
 ```text
 builders_parser/
 ├── attachments/
-│   ├── 01_ КАТАЛОГ А-SYS 30.09.2026.pdf
 │   └── КП АДВАНТАЖ.pdf
 ├── exports/
 │   ├── builders.csv
 │   ├── builders_20261210_152434.xlsx
 │   ├── preview.csv
-│   ├── preview.xlsx
-│   └── ~$builders_20261210_152434.xlsx
+│   └── preview.xlsx
 ├── builders.csv
+├── builders.db-shm
+├── builders.db-wal
 ├── builders.xlsx
 ├── card_scraper.py
 ├── config.py
