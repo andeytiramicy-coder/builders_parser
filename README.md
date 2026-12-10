@@ -16,16 +16,22 @@ python main.py
 
 ```text
 builders_parser/
+├── attachments/
+│   ├── 01_ КАТАЛОГ А-SYS 30.09.2026.pdf
+│   └── КП АДВАНТАЖ.pdf
 ├── exports/
 │   ├── builders.csv
+│   ├── builders_20261210_152434.xlsx
 │   ├── preview.csv
-│   └── preview.xlsx
+│   ├── preview.xlsx
+│   └── ~$builders_20261210_152434.xlsx
 ├── builders.csv
-├── builders.db-journal
 ├── builders.xlsx
 ├── card_scraper.py
 ├── config.py
 ├── contacts_enricher.py
+├── email_sender.py
+├── mail_template.txt
 ├── main.py
 ├── parser_2gis.py
 ├── parser_yandex.py

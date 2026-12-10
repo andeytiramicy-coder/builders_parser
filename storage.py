@@ -3,7 +3,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 import pandas as pd
-from config import DB_PATH, EXPORT_DIR
+from config import DB_PATH, EXPORT_DIR, SEARCH_TAGS, TARGETS_2GIS
 
 def _connect(db_path: Path = DB_PATH) -> sqlite3.Connection:
     conn = sqlite3.connect(db_path, timeout=30.0)
@@ -48,6 +48,28 @@ def init_db(db_path: Path = DB_PATH) -> None:
         for col in ("website", "email", "telegram", "whatsapp"):
             if col not in cols:
                 conn.execute(f"ALTER TABLE companies ADD COLUMN {col} TEXT DEFAULT ''")
+        _sync_existing_progress(conn)
+
+
+def _sync_existing_progress(conn: sqlite3.Connection) -> None:
+    for info in TARGETS_2GIS.values():
+        for city in info.get("cities", []):
+            has_prog = conn.execute(
+                "SELECT 1 FROM search_progress WHERE source = '2gis' AND city = ? LIMIT 1",
+                (city,),
+            ).fetchone()
+            if has_prog:
+                continue
+            cnt_row = conn.execute(
+                "SELECT COUNT(*) FROM companies WHERE source = '2gis' AND city = ?",
+                (city,),
+            ).fetchone()
+            if cnt_row and cnt_row[0] >= 80:
+                for tag in SEARCH_TAGS:
+                    conn.execute(
+                        "INSERT OR IGNORE INTO search_progress (source, city, tag) VALUES ('2gis', ?, ?)",
+                        (city, tag),
+                    )
 
 def is_search_done(source: str, city: str, tag: str, db_path: Path = DB_PATH) -> bool:
     init_db(db_path)

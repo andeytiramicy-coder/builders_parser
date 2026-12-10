@@ -1,6 +1,7 @@
 import asyncio
 from config import DB_PATH, STOP_CATEGORY_WORDS
 from contacts_enricher import enrich_database
+from email_sender import run_email_campaign
 from parser_2gis import run_2gis_parser
 from parser_yandex import run_yandex_parser
 from storage import export_to_csv, export_to_excel, get_all_companies
@@ -55,6 +56,7 @@ def menu() -> None:
         print("3 — Дообогатить контакты с карточек и сайтов (Email, Telegram, WhatsApp)")
         print("4 — Очистка базы от дублей и выгрузка в CSV + Excel (горячие лиды сверху)")
         print("5 — Авто-конвейер 2ГИС (продолжение сбора -> Обогащение -> CSV + Excel)")
+        print("6 — B2B Email-рассылка (Mail.ru, персонализация + учёт отправленных)")
         print("0 — Выход")
         choice = input("Выберите действие: ").strip()
 
@@ -77,6 +79,8 @@ def menu() -> None:
             clean_and_export()
         elif choice == "5":
             run_2gis_pipeline()
+        elif choice == "6":
+            run_email_campaign()
         elif choice == "0":
             break
         else:

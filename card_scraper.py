@@ -6,8 +6,9 @@ from pathlib import Path
 from playwright.async_api import async_playwright
 
 EMAIL_RE = re.compile(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,10}")
-TG_RE = re.compile(r"(?:https?://)?(?:t\.me|telegram\.me)/([a-zA-Z0-9_]{3,32})", re.I)
-TG_AT_RE = re.compile(r"(?:telegram|телеграм|тг)[^a-zA-Z0-9_@]{0,12}@([a-zA-Z0-9_]{4,32})", re.I)
+TG_RE = re.compile(r"(?:https?://)?(?:www\.)?(?:t\.me|telegram\.me|telegram\.dog)/([a-zA-Z0-9_]{3,32})", re.I)
+TG_DOMAIN_RE = re.compile(r"tg://resolve\?domain=([a-zA-Z0-9_]{3,32})", re.I)
+TG_AT_RE = re.compile(r"(?:telegram|телеграм|тг)[^a-zA-Z0-9_@]{0,15}@([a-zA-Z0-9_]{4,32})", re.I)
 WA_RE = re.compile(r"(?:https?://)?(?:wa\.me|api\.whatsapp\.com/send\?phone=|whatsapp\.com)/?([0-9+]{7,20})", re.I)
 PHONE_RE = re.compile(r"(?:\+7|\+998|\+996|8)[\s\-\(\)‒–—]*\d{2,3}[\s\-\(\)‒–—]*\d{2,3}[\s\-‒–—]*\d{2}[\s\-‒–—]*\d{2}")
 SITE_RE = re.compile(r"(?:https?://|www\.)?[a-zA-Z0-9][a-zA-Z0-9-]{1,40}\.(?:kz|ru|uz|kg|com|org|net|group)(?:/[^\s\"'<>\\]*)?", re.I)
@@ -21,18 +22,20 @@ SKIP_DOMAINS = (
     "w3.org", "schema.org", "gmail.com", "mail.ru", "list.ru", "bk.ru", "inbox.ru",
 )
 
+
 def extract_contacts(text: str) -> dict[str, str]:
     emails = list(dict.fromkeys(
         m.lower() for m in EMAIL_RE.findall(text)
         if not any(m.lower().endswith(e) for e in BAD_EXT) and not any(k in m.lower() for k in ("2gis", "yandex", "example"))
     ))
-    tgs = list(dict.fromkeys(
-        f"https://t.me{h}" for h in TG_RE.findall(text) + TG_AT_RE.findall(text) if h.lower() not in BAD_TG
-    ))
+    raw_tgs = TG_RE.findall(text) + TG_DOMAIN_RE.findall(text) + TG_AT_RE.findall(text)
+    tgs = list(dict.fromkeys(f"https://t.me{h}" for h in raw_tgs if h.lower() not in BAD_TG))
     was = list(dict.fromkeys(
-        f"https://wa.me{re.sub(r'\D', '', p)}" for p in WA_RE.findall(text) if len(re.sub(r"\D", "", p)) >= 8
+        f"https://wa.me{re.sub(r'[^0-9]', '', p)}" for p in WA_RE.findall(text) if len(re.sub(r"[^0-9]", "", p)) >= 8
     ))
-    phones = list(dict.fromkeys("+" + re.sub(r"\D", "", p) for p in PHONE_RE.findall(text) if len(re.sub(r"\D", "", p)) >= 10))
+    phones = list(dict.fromkeys(
+        "+" + re.sub(r"[^0-9]", "", p) for p in PHONE_RE.findall(text) if len(re.sub(r"[^0-9]", "", p)) >= 10
+    ))
     website = ""
     for raw in SITE_RE.findall(text):
         u = raw.rstrip("/.,;)")
@@ -40,7 +43,14 @@ def extract_contacts(text: str) -> dict[str, str]:
             continue
         website = u if u.startswith(("http://", "https://")) else "https://" + u
         break
-    return {"website": website, "email": ", ".join(emails[:3]), "telegram": ", ".join(tgs[:2]), "whatsapp": ", ".join(was[:2]), "phones": ", ".join(phones[:3])}
+    return {
+        "website": website,
+        "email": ", ".join(emails[:3]),
+        "telegram": ", ".join(tgs[:2]),
+        "whatsapp": ", ".join(was[:2]),
+        "phones": ", ".join(phones[:3]),
+    }
+
 
 async def enrich_cards_playwright(
     db_path: Path, table: str, pk_col: str, site_col: str, card_rows: list[tuple[int, str]], tabs: int = 3
