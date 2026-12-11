@@ -20,3 +20,4 @@ affff.html
 build/
 target/
 out/
+*.jar
