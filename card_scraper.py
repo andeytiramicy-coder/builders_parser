@@ -23,11 +23,10 @@ SKIP_DOMAINS = (
     "w3.org", "schema.org", "gmail.com", "mail.ru", "list.ru", "bk.ru", "inbox.ru",
 )
 
-
 def extract_contacts(text: str) -> dict[str, str]:
     emails = list(dict.fromkeys(
         m.lower() for m in EMAIL_RE.findall(text)
-        if not any(m.lower().endswith(e) for e in BAD_EXT) and not any(k in m.lower() for k in ("2gis", "yandex", "example"))
+        if not any(m.lower().endswith(e) for e in BAD_EXT) and not any(k in m.lower() for k in ("2gis", "yandex", "example", "sentry", "wix"))
     ))
     raw_tgs = TG_RE.findall(text) + TG_DOMAIN_RE.findall(text) + TG_AT_RE.findall(text)
     tgs = list(dict.fromkeys(f"https://t.me{h}" for h in raw_tgs if h.lower() not in BAD_TG))
@@ -52,14 +51,13 @@ def extract_contacts(text: str) -> dict[str, str]:
         "phones": ", ".join(phones[:3]),
     }
 
-
 async def enrich_cards_playwright(
     db_path: Path, table: str, pk_col: str, site_col: str, card_rows: list[tuple[int, str]], tabs: int = 3
 ) -> int:
     total = len(card_rows)
     if not total:
         return 0
-    log_event("КАРТОЧКИ", "ПРОГРЕСС", f"Запуск Playwright для {total} карточек (вкладок: {tabs})...")
+    log_event("КАРТОЧКИ", "ПРОГРЕСС", f"Открытие {total} карточек в браузере (вкладок: {tabs})...")
     queue: asyncio.Queue[tuple[int, str]] = asyncio.Queue()
     for item in card_rows:
         queue.put_nowait(item)
@@ -80,7 +78,7 @@ async def enrich_cards_playwright(
                 blobs: list[str] = []
 
                 async def on_resp(resp) -> None:
-                    if "catalog.api.2gis" in resp.url and "json" in (resp.headers.get("content-type") or "").lower():
+                    if ("catalog.api.2gis" in resp.url or "yandex." in resp.url) and "json" in (resp.headers.get("content-type") or "").lower():
                         try:
                             blobs.append(json.dumps(await resp.json(), ensure_ascii=False))
                         except Exception:
@@ -89,20 +87,22 @@ async def enrich_cards_playwright(
                 page.on("response", on_resp)
                 try:
                     await page.goto(url, wait_until="domcontentloaded", timeout=25000)
-                    try:
-                        await page.locator("text=Показать телефон").first.click(timeout=1500)
-                    except Exception:
-                        pass
-                    await page.wait_for_timeout(2200)
+                    for btn_txt in ("Показать телефон", "Показать контакты", "Показать ещё"):
+                        try:
+                            await page.locator(f"text={btn_txt}").first.click(timeout=1200)
+                        except Exception:
+                            pass
+                    await page.wait_for_timeout(2000)
                     hrefs = await page.eval_on_selector_all("a[href]", "els => els.map(e => e.href)")
-                    res = extract_contacts("\n".join(hrefs) + "\n" + await page.inner_text("body") + "\n" + "\n".join(blobs))
+                    raw_html = await page.content()
+                    res = extract_contacts("\n".join(hrefs) + "\n" + await page.inner_text("body") + "\n" + raw_html + "\n" + "\n".join(blobs))
                 except Exception:
                     res = {"website": "", "email": "", "telegram": "", "whatsapp": "", "phones": ""}
                 finally:
                     page.remove_listener("response", on_resp)
 
                 state["done"] += 1
-                found_parts = [k for k, v in res.items() if v]
+                found_parts = [f"{k}={v}" for k, v in res.items() if v]
                 if found_parts:
                     con.execute(
                         f"UPDATE {table} SET {site_col}=CASE WHEN COALESCE({site_col},'')='' THEN ? ELSE {site_col} END, "
@@ -115,7 +115,7 @@ async def enrich_cards_playwright(
                     state["updated"] += 1
                     log_event("КАРТОЧКИ", "УСПЕХ", f"[{state['done']}/{total}] {url} -> {', '.join(found_parts)}")
                 else:
-                    log_event("КАРТОЧКИ", "ПРОГРЕСС", f"[{state['done']}/{total}] {url} -> новых контактов нет")
+                    log_event("КАРТОЧКИ", "ПРОГРЕСС", f"[{state['done']}/{total}] {url} -> контактов не найдено")
                 if state["done"] % 5 == 0 or state["done"] == total:
                     con.commit()
             await page.close()
