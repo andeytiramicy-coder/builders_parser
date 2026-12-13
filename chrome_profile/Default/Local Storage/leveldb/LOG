@@ -1,2 +1,3 @@
-2026/12/11-12:26:28.648 328c Creating DB c:\Projects\builders_parser\chrome_profile\Default\Local Storage\leveldb since it was missing.
-2026/12/11-12:26:28.672 328c Reusing MANIFEST c:\Projects\builders_parser\chrome_profile\Default\Local Storage\leveldb/MANIFEST-000001
+2026/12/13-12:58:20.563 1358 Reusing MANIFEST C:\Projects\builders_parser\chrome_profile\Default\Local Storage\leveldb/MANIFEST-000001
+2026/12/13-12:58:20.564 1358 Recovering log #3
+2026/12/13-12:58:20.565 1358 Reusing old log C:\Projects\builders_parser\chrome_profile\Default\Local Storage\leveldb/000003.log 
