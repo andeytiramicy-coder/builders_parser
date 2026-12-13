@@ -4,6 +4,7 @@ import re
 import sqlite3
 from pathlib import Path
 from playwright.async_api import async_playwright
+from live_logger import log_event
 
 EMAIL_RE = re.compile(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,10}")
 TG_RE = re.compile(r"(?:https?://)?(?:www\.)?(?:t\.me|telegram\.me|telegram\.dog)/([a-zA-Z0-9_]{3,32})", re.I)
@@ -58,7 +59,7 @@ async def enrich_cards_playwright(
     total = len(card_rows)
     if not total:
         return 0
-    print(f"[Обогащение] Playwright для {total} карточек (вкладок: {tabs})...", flush=True)
+    log_event("КАРТОЧКИ", "ПРОГРЕСС", f"Запуск Playwright для {total} карточек (вкладок: {tabs})...")
     queue: asyncio.Queue[tuple[int, str]] = asyncio.Queue()
     for item in card_rows:
         queue.put_nowait(item)
@@ -101,7 +102,8 @@ async def enrich_cards_playwright(
                     page.remove_listener("response", on_resp)
 
                 state["done"] += 1
-                if any(res.values()):
+                found_parts = [k for k, v in res.items() if v]
+                if found_parts:
                     con.execute(
                         f"UPDATE {table} SET {site_col}=CASE WHEN COALESCE({site_col},'')='' THEN ? ELSE {site_col} END, "
                         f"email=CASE WHEN COALESCE(email,'')='' THEN ? ELSE email END, "
@@ -111,9 +113,11 @@ async def enrich_cards_playwright(
                         (res["website"], res["email"], res["telegram"], res["whatsapp"], res["phones"], rid),
                     )
                     state["updated"] += 1
-                if state["done"] % 10 == 0 or state["done"] == total:
+                    log_event("КАРТОЧКИ", "УСПЕХ", f"[{state['done']}/{total}] {url} -> {', '.join(found_parts)}")
+                else:
+                    log_event("КАРТОЧКИ", "ПРОГРЕСС", f"[{state['done']}/{total}] {url} -> новых контактов нет")
+                if state["done"] % 5 == 0 or state["done"] == total:
                     con.commit()
-                    print(f"[Обогащение] Карточки: {state['done']}/{total} | Найдено: {state['updated']}", flush=True)
             await page.close()
 
         await asyncio.gather(*(worker() for _ in range(tabs)))
