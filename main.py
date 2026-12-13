@@ -162,7 +162,7 @@ def menu() -> None:
     if len(sys.argv) > 1 and sys.argv[1] in {"1", "2", "3", "4", "5", "6", "7"}:
         run_action(sys.argv[1])
         return
-    if not sys.stdin or not sys.stdin.isatty():
+    if "--cli" not in sys.argv:
         gui_menu()
         return
     while True:
