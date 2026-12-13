@@ -62,10 +62,16 @@ def run_action(choice: str) -> None:
         enrich_database(limit=200)
         export_to_csv(filename="builders.csv")
     elif choice == "3":
-        log_event("САЙТЫ", "СТАРТ", "Запуск обогащения контактов с сайтов...")
-        stats = enrich_database(limit=200)
-        export_to_csv(filename="builders.csv")
-        log_event("САЙТЫ", "УСПЕХ", f"Обогащение завершено: {stats}")
+        log_event("КАРТОЧКИ", "СТАРТ", "Шаг 1/2: Открытие ссылок карточек в браузере (до 5000 шт.)...")
+        with sqlite3.connect(DB_PATH) as conn:
+            cards = [(int(r[0]), str(r[1])) for r in conn.execute(
+                "SELECT rowid, url FROM companies WHERE url LIKE 'http%' AND (COALESCE(website,'')='' OR COALESCE(email,'')='') ORDER BY rowid DESC LIMIT 5000"
+            ).fetchall()]
+        upd_cards = asyncio.run(enrich_cards_playwright(DB_PATH, "companies", "rowid", "website", cards, tabs=3))
+        log_event("САЙТЫ", "СТАРТ", f"Шаг 2/2: Обход кода сайтов (обновлено карточек: {upd_cards}, лимит 5000)...")
+        stats = enrich_database(limit=5000)
+        clean_and_export()
+        log_event("САЙТЫ", "УСПЕХ", f"Обогащение завершено! Карточек: {upd_cards} | Сайтов: {stats}")
     elif choice == "4":
         clean_and_export()
     elif choice == "5":
