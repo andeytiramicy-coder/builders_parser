@@ -244,8 +244,6 @@ builders_parser/
 │   ├── preview.csv
 │   └── preview.xlsx
 ├── builders.csv
-├── builders.db-shm
-├── builders.db-wal
 ├── builders.xlsx
 ├── card_scraper.py
 ├── config.py
