@@ -4,6 +4,7 @@ from pathlib import Path
 from card_scraper import enrich_cards_playwright
 from config import DB_PATH, STOP_CATEGORY_WORDS
 from contacts_enricher import enrich_database
+from live_logger import log_event
 from parser_2gis import run_2gis_parser
 from storage import export_to_csv, export_to_excel, get_all_companies, init_db
 
@@ -44,21 +45,29 @@ def export_mail_ready() -> tuple[Path, Path, int]:
     return csv_path, xlsx_path, len(ready_rows)
 
 async def run_full_rf_pipeline(parse_2gis: bool = True, card_limit: int = 80, site_limit: int = 200) -> dict:
-    if parse_2gis:
-        print("[1/4] Запуск сбора компаний из 2ГИС по городам РФ...", flush=True)
-        await run_2gis_parser(headless=False)
+    log_event("КОНВЕЙЕР", "СТАРТ", "Запуск полного цикла сбора по РФ для Mail.ru")
+    try:
+        if parse_2gis:
+            log_event("2ГИС", "ПРОГРЕСС", "Этап 1/4: Сбор строительных компаний по городам РФ...")
+            await run_2gis_parser(headless=False)
+            log_event("2ГИС", "УСПЕХ", "Этап 1/4 завершён: данные 2ГИС сохранены в БД")
 
-    cards = _get_cards_without_contacts(limit=card_limit)
-    print(f"[2/4] Дообогащение карточек 2ГИС через Playwright: {len(cards)} шт...", flush=True)
-    cards_upd = await enrich_cards_playwright(DB_PATH, "companies", "rowid", "website", cards, tabs=3)
+        cards = _get_cards_without_contacts(limit=card_limit)
+        log_event("КАРТОЧКИ", "ПРОГРЕСС", f"Этап 2/4: Дообогащение {len(cards)} карточек через Playwright...")
+        cards_upd = await enrich_cards_playwright(DB_PATH, "companies", "rowid", "website", cards, tabs=3)
+        log_event("КАРТОЧКИ", "УСПЕХ", f"Этап 2/4 завершён: обновлено карточек {cards_upd}")
 
-    print(f"[3/4] Обход сайтов и MX-валидация email (лимит {site_limit})...", flush=True)
-    site_stats = enrich_database(limit=site_limit)
+        log_event("САЙТЫ", "ПРОГРЕСС", f"Этап 3/4: Обход сайтов и MX-валидация email (лимит {site_limit})...")
+        site_stats = enrich_database(limit=site_limit)
+        log_event("САЙТЫ", "УСПЕХ", f"Этап 3/4 завершён: {site_stats}")
 
-    print("[4/4] Формирование чистой базы для Mail.ru (mail_ready.csv / .xlsx)...", flush=True)
-    csv_p, xlsx_p, count = export_mail_ready()
-    print(f"✅ Готово для рассылки Mail.ru: {count} уникальных компаний -> {csv_p} | {xlsx_p}", flush=True)
-    return {"cards_updated": cards_upd, "sites": site_stats, "mail_ready_count": count}
+        log_event("ЭКСПОРТ", "ПРОГРЕСС", "Этап 4/4: Формирование чистых файлов mail_ready.csv и mail_ready.xlsx...")
+        csv_p, xlsx_p, count = export_mail_ready()
+        log_event("ЭКСПОРТ", "УСПЕХ", f"Готово к рассылке Mail.ru: {count} уникальных адресов -> {xlsx_p.name}")
+        return {"cards_updated": cards_upd, "sites": site_stats, "mail_ready_count": count}
+    except Exception as exc:
+        log_event("КОНВЕЙЕР", "ОШИБКА", f"Сбой выполнения: {exc}")
+        raise
 
 if __name__ == "__main__":
     asyncio.run(run_full_rf_pipeline(parse_2gis=True))
