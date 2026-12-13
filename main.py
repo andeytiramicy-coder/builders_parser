@@ -13,7 +13,9 @@ if hasattr(sys.stdout, "reconfigure"):
 if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
-from config import EXPORT_DIR, STOP_CATEGORY_WORDS
+import sqlite3
+from card_scraper import enrich_cards_playwright
+from config import DB_PATH, EXPORT_DIR, STOP_CATEGORY_WORDS
 from contacts_enricher import enrich_database
 from email_sender import send_commercial_proposals
 from live_logger import format_status_banner, log_event, set_status_hook
