@@ -2,6 +2,7 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
 DB_PATH = BASE_DIR / "builders.db"
+EXPORT_DIR = BASE_DIR / "exports"
 CSV_PATH = BASE_DIR / "builders.csv"
 XLSX_PATH = BASE_DIR / "builders.xlsx"
 CHROME_PROFILE_DIR = BASE_DIR / "chrome_profile"
@@ -61,6 +62,37 @@ SEARCH_QUERIES = [
     "навесные фасады",
 ]
 
-REQUEST_DELAY_MIN = 1.5
-REQUEST_DELAY_MAX = 3.5
+SEARCH_TAGS = SEARCH_QUERIES
+
+_PREFIXES = {"KZ": "+7", "RU": "+7", "UZ": "+998", "KG": "+996"}
+TARGETS_2GIS = {}
+for _c in CITIES:
+    _key = f"{_c['country']}_{_c['domain']}"
+    if _key not in TARGETS_2GIS:
+        TARGETS_2GIS[_key] = {
+            "domain": _c["domain"],
+            "phone_prefix": _PREFIXES.get(_c["country"], "+7"),
+            "cities": [],
+        }
+    TARGETS_2GIS[_key]["cities"].append(_c["name"])
+
+TARGETS_YANDEX = {
+    "Крым": ["Симферополь", "Севастополь", "Ялта", "Евпатория", "Керчь"],
+    "ДНР": ["Донецк", "Мариуполь", "Макеевка"],
+    "ЛНР": ["Луганск"],
+    "Запорожская обл.": ["Мелитополь", "Бердянск"],
+}
+
+STOP_CATEGORY_WORDS = [
+    "магазин", "супермаркет", "продукты", "аптека", "кафе", "ресторан",
+    "парикмахерская", "салон красоты", "автомойка", "шиномонтаж", "одежда",
+]
+
+MIN_DELAY_SEC = 1.5
+MAX_DELAY_SEC = 3.5
+REQUEST_DELAY_MIN = MIN_DELAY_SEC
+REQUEST_DELAY_MAX = MAX_DELAY_SEC
 MAX_PAGES_PER_QUERY = 25
+
+SESSION_BATCH_SIZE = 150
+SESSION_BREAK_SEC = (120, 240)

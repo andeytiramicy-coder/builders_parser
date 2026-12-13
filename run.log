@@ -10,3 +10,15 @@ Traceback (most recent call last):
   File "C:\Projects\builders_parser\main.py", line 2, in <module>
     from config import DB_PATH, STOP_CATEGORY_WORDS
 ImportError: cannot import name 'STOP_CATEGORY_WORDS' from 'config' (C:\Projects\builders_parser\config.py)
+Traceback (most recent call last):
+  File "C:\Projects\builders_parser\main.py", line 2, in <module>
+    from config import DB_PATH, STOP_CATEGORY_WORDS
+ImportError: cannot import name 'STOP_CATEGORY_WORDS' from 'config' (C:\Projects\builders_parser\config.py)
+Traceback (most recent call last):
+  File "C:\Projects\builders_parser\main.py", line 2, in <module>
+    from config import DB_PATH, STOP_CATEGORY_WORDS
+ImportError: cannot import name 'STOP_CATEGORY_WORDS' from 'config' (C:\Projects\builders_parser\config.py)
+Traceback (most recent call last):
+  File "C:\Projects\builders_parser\main.py", line 2, in <module>
+    from config import DB_PATH, STOP_CATEGORY_WORDS
+ImportError: cannot import name 'STOP_CATEGORY_WORDS' from 'config' (C:\Projects\builders_parser\config.py)
