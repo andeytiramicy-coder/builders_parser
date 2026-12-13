@@ -22,3 +22,20 @@ Traceback (most recent call last):
   File "C:\Projects\builders_parser\main.py", line 2, in <module>
     from config import DB_PATH, STOP_CATEGORY_WORDS
 ImportError: cannot import name 'STOP_CATEGORY_WORDS' from 'config' (C:\Projects\builders_parser\config.py)
+
+=== BUILDERS PARSER ===
+1 — Парсинг 2ГИС (Россия, Казахстан, Узбекистан, Киргизия — с сохранением прогресса)
+2 — Парсинг Яндекс Карт (ручной режим: Крым, ДНР, ЛНР, Запорожская обл.)
+3 — Дообогатить контакты с карточек и сайтов (Email, Telegram, WhatsApp)
+4 — Очистка базы от дублей и выгрузка в CSV + Excel (горячие лиды сверху)
+5 — Авто-конвейер 2ГИС (продолжение сбора -> Обогащение -> CSV + Excel)
+6 — B2B Email-рассылка (Mail.ru, персонализация + учёт отправленных)
+0 — Выход
+Выберите действие: Traceback (most recent call last):
+  File "C:\Projects\builders_parser\main.py", line 96, in <module>
+    menu()
+    ~~~~^^
+  File "C:\Projects\builders_parser\main.py", line 65, in menu
+    choice = input("Выберите действие: ").strip()
+             ~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+EOFError: EOF when reading a line
