@@ -64,7 +64,7 @@ def _sync_existing_progress(conn: sqlite3.Connection) -> None:
                 "SELECT COUNT(*) FROM companies WHERE source = '2gis' AND city = ?",
                 (city,),
             ).fetchone()
-            if cnt_row and cnt_row[0] >= 80:
+            if cnt_row and cnt_row[0] >= 1:
                 for tag in SEARCH_TAGS:
                     conn.execute(
                         "INSERT OR IGNORE INTO search_progress (source, city, tag) VALUES ('2gis', ?, ?)",
