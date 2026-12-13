@@ -54,21 +54,15 @@ def init_db(db_path: Path = DB_PATH) -> None:
 def _sync_existing_progress(conn: sqlite3.Connection) -> None:
     for info in TARGETS_2GIS.values():
         for city in info.get("cities", []):
-            has_prog = conn.execute(
-                "SELECT 1 FROM search_progress WHERE source = '2gis' AND city = ? LIMIT 1",
-                (city,),
-            ).fetchone()
-            if has_prog:
-                continue
             cnt_row = conn.execute(
-                "SELECT COUNT(*) FROM companies WHERE source = '2gis' AND city = ?",
+                "SELECT COUNT(*) FROM companies WHERE LOWER(TRIM(city)) = LOWER(TRIM(?))",
                 (city,),
             ).fetchone()
             if cnt_row and cnt_row[0] >= 1:
                 for tag in SEARCH_TAGS:
                     conn.execute(
                         "INSERT OR IGNORE INTO search_progress (source, city, tag) VALUES ('2gis', ?, ?)",
-                        (city, tag),
+                        (city.strip(), tag.strip()),
                     )
 
 def is_search_done(source: str, city: str, tag: str, db_path: Path = DB_PATH) -> bool:
