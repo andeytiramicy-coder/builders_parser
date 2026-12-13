@@ -14,8 +14,10 @@ if hasattr(sys.stderr, "reconfigure"):
 from config import STOP_CATEGORY_WORDS
 from contacts_enricher import enrich_database
 from email_sender import send_commercial_proposals
+from mail_checker import scan_bounces_and_update_db
 from parser_2gis import run_2gis_parser
 from parser_yandex import run_yandex_parser
+from pipeline_runner import run_full_rf_pipeline
 from storage import export_to_csv, export_to_excel, get_all_companies
 
 def _split_phones(raw: str) -> list[str]:
@@ -70,9 +72,11 @@ def run_action(choice: str) -> None:
     elif choice == "4":
         clean_and_export()
     elif choice == "5":
-        run_2gis_pipeline()
+        print(f"[Полный конвейер РФ] Итог: {asyncio.run(run_full_rf_pipeline(parse_2gis=True))}", flush=True)
     elif choice == "6":
         print(f"[Рассылка] Итог: {send_commercial_proposals(limit=50)}", flush=True)
+    elif choice == "7":
+        print(f"[Проверка Mail.ru] Итог: {scan_bounces_and_update_db()}", flush=True)
 
 class _GuiStream:
     def __init__(self, widget: scrolledtext.ScrolledText, orig) -> None:
@@ -136,8 +140,9 @@ def gui_menu() -> None:
         ("2", "2 — Парсинг Яндекс Карт (Крым, ДНР, ЛНР, Запорожская обл.)", "#0284c7"),
         ("3", "3 — Дообогатить контакты с карточек и сайтов (Email, TG, WA)", "#0d9488"),
         ("4", "4 — Очистка базы от дублей и выгрузка в CSV + Excel", "#16a34a"),
-        ("5", "5 — Авто-конвейер 2ГИС (Сбор -> Обогащение -> CSV + Excel)", "#7c3aed"),
+        ("5", "5 — Полный конвейер РФ (2ГИС -> Карточки -> Сайты -> mail_ready)", "#7c3aed"),
         ("6", "6 — B2B Email-рассылка (Mail.ru, КП + учёт отправленных)", "#d97706"),
+        ("7", "7 — Проверка почты Mail.ru и отскоков доставки (IMAP/SMTP)", "#db2777"),
     ]
     for code, label, color in actions:
         btn = tk.Button(btn_frame, text=label, bg=color, fg="#ffffff", font=("Segoe UI", 9, "bold"), relief=tk.FLAT, anchor="w", padx=12, pady=6, cursor="hand2", command=lambda c=code, t=label: _launch(c, t))
@@ -154,7 +159,7 @@ def gui_menu() -> None:
     root.mainloop()
 
 def menu() -> None:
-    if len(sys.argv) > 1 and sys.argv[1] in {"1", "2", "3", "4", "5", "6"}:
+    if len(sys.argv) > 1 and sys.argv[1] in {"1", "2", "3", "4", "5", "6", "7"}:
         run_action(sys.argv[1])
         return
     if not sys.stdin or not sys.stdin.isatty():
@@ -168,11 +173,12 @@ def menu() -> None:
         print("4 — Очистка базы от дублей и выгрузка в CSV + Excel (горячие лиды сверху)")
         print("5 — Авто-конвейер 2ГИС (продолжение сбора -> Обогащение -> CSV + Excel)")
         print("6 — B2B Email-рассылка (Mail.ru, персонализация + учёт отправленных)")
+        print("7 — Проверка почты Mail.ru и отскоков доставки (IMAP/SMTP)")
         print("0 — Выход")
         choice = input("Выберите действие: ").strip()
         if choice == "0":
             break
-        if choice in {"1", "2", "3", "4", "5", "6"}:
+        if choice in {"1", "2", "3", "4", "5", "6", "7"}:
             run_action(choice)
         else:
             print("Неверный выбор, повторите.")
