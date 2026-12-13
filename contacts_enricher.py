@@ -144,7 +144,7 @@ def enrich_database(limit: int = 200) -> dict:
     conn = sqlite3.connect(DB_PATH)
     cur = conn.cursor()
 
-    cur.execute("SELECT id, name, website, email FROM companies")
+    cur.execute("SELECT rowid, name, website, email FROM companies")
     all_rows = cur.fetchall()
 
     invalid_removed = 0
@@ -155,18 +155,18 @@ def enrich_database(limit: int = 200) -> dict:
         valid_parts = [p.lower() for p in parts if is_valid_email(p)]
         cleaned = ", ".join(dict.fromkeys(valid_parts))
         if cleaned != raw_email.strip():
-            cur.execute("UPDATE companies SET email = ? WHERE id = ?", (cleaned, comp_id))
+            cur.execute("UPDATE companies SET email = ? WHERE rowid = ?", (cleaned, comp_id))
             invalid_removed += 1
             logger.info("Очищен невалидный email у [%s]: '%s' -> '%s'", name, raw_email, cleaned)
     conn.commit()
 
     cur.execute(
         """
-        SELECT id, name, website
+        SELECT rowid, name, website
         FROM companies
         WHERE website IS NOT NULL AND TRIM(website) != ''
           AND (email IS NULL OR TRIM(email) = '')
-        ORDER BY id ASC
+        ORDER BY rowid ASC
         LIMIT ?
         """,
         (limit,),
@@ -178,7 +178,7 @@ def enrich_database(limit: int = 200) -> dict:
         emails = enrich_website(website)
         if emails:
             joined = ", ".join(emails)
-            cur.execute("UPDATE companies SET email = ? WHERE id = ?", (joined, comp_id))
+            cur.execute("UPDATE companies SET email = ? WHERE rowid = ?", (joined, comp_id))
             conn.commit()
             updated += 1
             logger.info("Найдены валидные email для %s (%s): %s", name, website, joined)
