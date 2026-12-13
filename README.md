@@ -248,6 +248,7 @@ builders_parser/
 ├── card_scraper.py
 ├── config.py
 ├── contacts_enricher.py
+├── email_report.py
 ├── email_sender.py
 ├── mail_template.txt
 ├── main.py
