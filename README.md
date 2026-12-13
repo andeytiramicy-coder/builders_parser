@@ -20,7 +20,7 @@ builders_parser/
 │   └── КП АДВАНТАЖ.pdf
 ├── chrome_profile/
 │   ├── BrowserMetrics/
-│   │   └── BrowserMetrics-6B1B5F54-A48.pma
+│   │   └── BrowserMetrics-6B1E09CC-3410.pma
 │   ├── component_crx_cache/
 │   ├── Crashpad/
 │   │   ├── attachments/
@@ -28,24 +28,29 @@ builders_parser/
 │   ├── Default/
 │   │   ├── AutofillAiModelCache/
 │   │   │   ├── LOCK
-│   │   │   └── LOG
+│   │   │   ├── LOG
+│   │   │   └── LOG.old
 │   │   ├── AutofillStrikeDatabase/
 │   │   │   ├── LOCK
-│   │   │   └── LOG
+│   │   │   ├── LOG
+│   │   │   └── LOG.old
 │   │   ├── blob_storage/
-│   │   │   └── ceac1fa6-1a51-4407-8507-f20d265f2fb2/
+│   │   │   └── 8d470209-8a5c-4875-8f8d-a589c7fbabc9/
 │   │   ├── BudgetDatabase/
 │   │   │   ├── LOCK
-│   │   │   └── LOG
+│   │   │   ├── LOG
+│   │   │   └── LOG.old
 │   │   ├── Cache/
 │   │   │   ├── Cache_Data/
 │   │   │   └── No_Vary_Search/
 │   │   ├── chrome_cart_db/
 │   │   │   ├── LOCK
-│   │   │   └── LOG
+│   │   │   ├── LOG
+│   │   │   └── LOG.old
 │   │   ├── ClientCertificates/
 │   │   │   ├── LOCK
-│   │   │   └── LOG
+│   │   │   ├── LOG
+│   │   │   └── LOG.old
 │   │   ├── Code Cache/
 │   │   │   ├── js/
 │   │   │   │   ├── index-dir/
@@ -57,7 +62,8 @@ builders_parser/
 │   │   │       └── index
 │   │   ├── commerce_subscription_db/
 │   │   │   ├── LOCK
-│   │   │   └── LOG
+│   │   │   ├── LOG
+│   │   │   └── LOG.old
 │   │   ├── DawnGraphiteCache/
 │   │   │   ├── data_0
 │   │   │   ├── data_1
@@ -72,10 +78,12 @@ builders_parser/
 │   │   │   └── index
 │   │   ├── discount_infos_db/
 │   │   │   ├── LOCK
-│   │   │   └── LOG
+│   │   │   ├── LOG
+│   │   │   └── LOG.old
 │   │   ├── discounts_db/
 │   │   │   ├── LOCK
-│   │   │   └── LOG
+│   │   │   ├── LOG
+│   │   │   └── LOG.old
 │   │   ├── Extension Rules/
 │   │   │   ├── 000003.log
 │   │   │   ├── CURRENT
@@ -93,6 +101,7 @@ builders_parser/
 │   │   │   ├── CURRENT
 │   │   │   ├── LOCK
 │   │   │   ├── LOG
+│   │   │   ├── LOG.old
 │   │   │   └── MANIFEST-000001
 │   │   ├── GPUCache/
 │   │   │   ├── data_0
@@ -106,6 +115,7 @@ builders_parser/
 │   │   │       ├── CURRENT
 │   │   │       ├── LOCK
 │   │   │       ├── LOG
+│   │   │       ├── LOG.old
 │   │   │       └── MANIFEST-000001
 │   │   ├── Network/
 │   │   │   ├── Cookies
@@ -121,20 +131,25 @@ builders_parser/
 │   │   │   └── Trust Tokens-journal
 │   │   ├── parcel_tracking_db/
 │   │   │   ├── LOCK
-│   │   │   └── LOG
+│   │   │   ├── LOG
+│   │   │   └── LOG.old
 │   │   ├── PersistentOriginTrials/
 │   │   │   ├── LOCK
-│   │   │   └── LOG
+│   │   │   ├── LOG
+│   │   │   └── LOG.old
 │   │   ├── Segmentation Platform/
 │   │   │   ├── SegmentInfoDB/
 │   │   │   │   ├── LOCK
-│   │   │   │   └── LOG
+│   │   │   │   ├── LOG
+│   │   │   │   └── LOG.old
 │   │   │   ├── SignalDB/
 │   │   │   │   ├── LOCK
-│   │   │   │   └── LOG
+│   │   │   │   ├── LOG
+│   │   │   │   └── LOG.old
 │   │   │   └── SignalStorageConfigDB/
 │   │   │       ├── LOCK
-│   │   │       └── LOG
+│   │   │       ├── LOG
+│   │   │       └── LOG.old
 │   │   ├── Session Storage/
 │   │   │   ├── 000003.log
 │   │   │   ├── CURRENT
@@ -143,10 +158,14 @@ builders_parser/
 │   │   │   └── MANIFEST-000001
 │   │   ├── Sessions/
 │   │   │   ├── Session_13441429591091938
-│   │   │   └── Tabs_13441429593313535
+│   │   │   ├── Session_13441604303053162
+│   │   │   ├── Tabs_13441429593313535
+│   │   │   └── Tabs_13441604303128812
 │   │   ├── Sessions_Encrypted/
 │   │   │   ├── Session_13441429591093220
-│   │   │   └── Tabs_13441429593318498
+│   │   │   ├── Session_13441604303054983
+│   │   │   ├── Tabs_13441429593318498
+│   │   │   └── Tabs_13441604303129646
 │   │   ├── Shared Dictionary/
 │   │   │   ├── cache/
 │   │   │   │   ├── index-dir/
@@ -160,17 +179,20 @@ builders_parser/
 │   │   │   │   ├── CURRENT
 │   │   │   │   ├── LOCK
 │   │   │   │   ├── LOG
+│   │   │   │   ├── LOG.old
 │   │   │   │   └── MANIFEST-000001
 │   │   │   ├── 000003.log
 │   │   │   ├── CURRENT
 │   │   │   ├── LOCK
 │   │   │   ├── LOG
+│   │   │   ├── LOG.old
 │   │   │   └── MANIFEST-000001
 │   │   ├── Site Characteristics Database/
 │   │   │   ├── 000003.log
 │   │   │   ├── CURRENT
 │   │   │   ├── LOCK
 │   │   │   ├── LOG
+│   │   │   ├── LOG.old
 │   │   │   └── MANIFEST-000001
 │   │   ├── Sync Data/
 │   │   │   └── LevelDB/
@@ -178,6 +200,7 @@ builders_parser/
 │   │   │       ├── CURRENT
 │   │   │       ├── LOCK
 │   │   │       ├── LOG
+│   │   │       ├── LOG.old
 │   │   │       └── MANIFEST-000001
 │   │   ├── Account Web Data
 │   │   ├── Account Web Data-journal
@@ -193,6 +216,7 @@ builders_parser/
 │   │   ├── History-journal
 │   │   ├── LOCK
 │   │   ├── LOG
+│   │   ├── LOG.old
 │   │   ├── Login Data
 │   │   ├── Login Data For Account
 │   │   ├── Login Data For Account-journal
@@ -241,13 +265,13 @@ builders_parser/
 ├── exports/
 │   ├── builders.csv
 │   ├── builders_20261210_152434.xlsx
+│   ├── builders_20261213_125849.xlsx
 │   ├── preview.csv
 │   └── preview.xlsx
 ├── builders.csv
-├── builders.db-shm
-├── builders.db-wal
 ├── builders.xlsx
 ├── card_scraper.py
+├── cities_rf.py
 ├── config.py
 ├── contacts_enricher.py
 ├── email_report.py
