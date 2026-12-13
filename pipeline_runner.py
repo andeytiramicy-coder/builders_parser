@@ -8,7 +8,7 @@ from live_logger import log_event
 from parser_2gis import run_2gis_parser
 from storage import export_to_csv, export_to_excel, get_all_companies, init_db
 
-def _get_cards_without_contacts(limit: int = 80) -> list[tuple[int, str]]:
+def _get_cards_without_contacts(limit: int = 2000) -> list[tuple[int, str]]:
     init_db(DB_PATH)
     with sqlite3.connect(DB_PATH) as conn:
         cur = conn.execute(
@@ -44,7 +44,7 @@ def export_mail_ready() -> tuple[Path, Path, int]:
     xlsx_path = export_to_excel(ready_rows, filename="mail_ready.xlsx", db_path=DB_PATH)
     return csv_path, xlsx_path, len(ready_rows)
 
-async def run_full_rf_pipeline(parse_2gis: bool = True, card_limit: int = 80, site_limit: int = 200) -> dict:
+async def run_full_rf_pipeline(parse_2gis: bool = True, card_limit: int = 2000, site_limit: int = 5000) -> dict:
     log_event("КОНВЕЙЕР", "СТАРТ", "Запуск полного цикла сбора по РФ для Mail.ru")
     try:
         if parse_2gis:
