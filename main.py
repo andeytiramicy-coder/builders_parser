@@ -1,8 +1,16 @@
 import asyncio
+import os
 import sys
 import threading
 import tkinter as tk
 from tkinter import scrolledtext
+
+os.environ.setdefault("PYTHONUTF8", "1")
+os.environ.setdefault("PYTHONIOENCODING", "utf-8")
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 from config import STOP_CATEGORY_WORDS
 from contacts_enricher import enrich_database
 from email_sender import send_commercial_proposals
