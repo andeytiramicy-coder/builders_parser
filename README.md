@@ -269,6 +269,8 @@ builders_parser/
 │   ├── preview.csv
 │   └── preview.xlsx
 ├── builders.csv
+├── builders.db-shm
+├── builders.db-wal
 ├── builders.xlsx
 ├── card_scraper.py
 ├── cities_rf.py
@@ -276,6 +278,7 @@ builders_parser/
 ├── contacts_enricher.py
 ├── email_report.py
 ├── email_sender.py
+├── live_logger.py
 ├── mail_checker.py
 ├── mail_template.txt
 ├── main.py
