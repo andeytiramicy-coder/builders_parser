@@ -144,6 +144,13 @@ def gui_menu() -> None:
         btn.pack(fill=tk.X, pady=3)
         buttons.append(btn)
 
+    def _on_close() -> None:
+        try:
+            root.destroy()
+        finally:
+            os._exit(0)
+
+    root.protocol("WM_DELETE_WINDOW", _on_close)
     root.mainloop()
 
 def menu() -> None:
