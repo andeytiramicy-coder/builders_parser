@@ -53,6 +53,8 @@ def has_valid_mx(domain: str) -> bool:
             ["nslookup", "-type=mx", domain],
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=6,
         )
         out = (res.stdout or "").lower()
