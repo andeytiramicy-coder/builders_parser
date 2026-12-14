@@ -9320,3 +9320,17 @@ ImportError: cannot import name 'send_test_to_self' from 'email_sender' (C:\Proj
 ⏳ [Mail.ru] Отправляю тестовое письмо строго себе -> advantaz@mail.ru...
 ⚠️ [Mail.ru] Вложение не найдено: C:\Projects\builders_parser\attachments\КП АДВАНТАЖ.pdf
 ✅ [Mail.ru] Тестовое письмо успешно доставлено только вам (advantaz@mail.ru)! Проверьте папку Входящие.
+Traceback (most recent call last):
+  File "C:\Projects\builders_parser\main.py", line 20, in <module>
+    from email_sender import send_commercial_proposals, send_test_to_self
+  File "C:\Projects\builders_parser\email_sender.py", line 132
+    else:
+         ^
+IndentationError: unindent does not match any outer indentation level
+Traceback (most recent call last):
+  File "C:\Projects\builders_parser\main.py", line 20, in <module>
+    from email_sender import send_commercial_proposals, send_test_to_self
+  File "C:\Projects\builders_parser\email_sender.py", line 132
+    else:
+         ^
+IndentationError: unindent does not match any outer indentation level

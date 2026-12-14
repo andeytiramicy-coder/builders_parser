@@ -7,7 +7,6 @@ import sqlite3
 import time
 from datetime import datetime, timezone, timedelta
 from email.header import Header
-from email.mime.application import MIMEApplication
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.utils import formataddr, formatdate, make_msgid
@@ -20,7 +19,6 @@ logger = logging.getLogger(__name__)
 
 BASE_DIR = Path(__file__).resolve().parent
 DB_PATH = BASE_DIR / "builders.db"
-ATTACHMENT_PATH = BASE_DIR / "attachments" / "КП АДВАНТАЖ.pdf"
 
 SMTP_HOST = os.getenv("SMTP_HOST", "smtp.mail.ru")
 SMTP_PORT = int(os.getenv("SMTP_PORT", "465"))
@@ -117,20 +115,12 @@ def build_message(recipient_email: str, company_name: str, city: str) -> MIMEMul
         "ЖК «Восточный луч», ЖК «Амурский», ЖК «Голландский квартал», ЖК «Шилкинский», ЖК «Фьорд», "
         "таунхаус-квартал «Культура.Клуб», ЖК «Андерсен», ЖК «Берег. Просторы», ЖК «Победа».\n\n"
         "Предлагаем обсудить сотрудничество:\n"
-        "1. Направьте проектную документацию, спецификацию или исходные данные объекта.\n"
-        "2. Определим необходимый состав проектных услуг и комплектующих.\n"
-        "3. Подготовим индивидуальное коммерческое предложение с учётом объёма и условий поставки.\n\n"
-        "Для обратной связи пишите на advantaz@mail.ru\n"
+        "1. Напишите мне на почту, если тема актуальна для ваших объектов.\n"
+        "2. Я вышлю презентацию, технические решения и каталоги по системе A-SYS для ознакомления.\n"
+        "3. На основании вашей проектной документации или спецификации подготовим индивидуальный расчёт и коммерческое предложение.\n\n"
+        "Если предложение заинтересовало — напишите мне на advantaz@mail.ru, я пришлю все файлы для ознакомления.\n"
     )
     msg.attach(MIMEText(body, "plain", "utf-8"))
-
-if ATTACHMENT_PATH.exists():
-        with open(ATTACHMENT_PATH, "rb") as f:
-            part = MIMEApplication(f.read(), Name=ATTACHMENT_PATH.name)
-        part["Content-Disposition"] = f'attachment; filename="{ATTACHMENT_PATH.name}"'
-        msg.attach(part)
-    else:
-        print(f"⚠️ [Mail.ru] Вложение не найдено: {ATTACHMENT_PATH}", flush=True)
     return msg
 
 def send_test_to_self() -> dict:
