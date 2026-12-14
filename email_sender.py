@@ -75,8 +75,7 @@ def save_to_imap_sent(raw_message: bytes) -> bool:
             sent_folder = _find_sent_folder(imap)
             imap.append(sent_folder, "\\Seen", imaplib.Time2Internaldate(time.time()), raw_message)
         return True
-    except Exception as e:
-        logger.warning("Не удалось сохранить копию в IMAP Sent: %s", e)
+    except Exception:
         return False
 
 
@@ -84,19 +83,21 @@ def build_message(recipient_email: str, company_name: str, city: str) -> MIMEMul
     msg = MIMEMultipart()
     msg["From"] = formataddr((str(Header(SENDER_NAME, "utf-8")), SENDER_EMAIL))
     msg["To"] = recipient_email
-    subject = f"Проектирование и поставка комплектующих для навесных фасадных систем — {SENDER_NAME} ({company_name}, {city})"
+    msg["Reply-To"] = SENDER_EMAIL
+    subject = f"Поставка комплектующих для навесных фасадов (НВФ) — для {company_name} ({city})"
     msg["Subject"] = str(Header(subject, "utf-8"))
     msg["Date"] = formatdate(localtime=True)
     msg["Message-ID"] = make_msgid(domain=SENDER_EMAIL.split("@")[-1])
 
     body = (
-        f"Добрый день, коллеги ({company_name})!\n\n"
-        f"Группа компаний «Дальневосточный фасад» (г. Хабаровск) предлагает комплексное сотрудничество "
-        f"по проектированию и поставке сертифицированных комплектующих для навесных вентилируемых фасадных систем (НВФ) "
-        f"на ваши строительные объекты в г. {city}.\n\n"
-        f"Во вложении направляем актуальное коммерческое предложение с техническими решениями и условиями поставки.\n"
-        f"Будем рады обсудить текущие и планируемые проекты.\n\n"
-        f"С уважением,\n{SENDER_NAME}\nТел. / Почта: {SENDER_EMAIL}\n"
+        f"Добрый день, коллеги из {company_name}!\n\n"
+        f"Меня зовут Андрей, представляю ГК «Дальневосточный фасад» (г. Хабаровск). "
+        f"Мы производим и поставляем сертифицированные комплектующие и подсистемы для навесных вентилируемых фасадов (НВФ) "
+        f"на строительные объекты в г. {city}.\n\n"
+        f"Подробный прайс и технические решения прикрепил во вложении (PDF).\n"
+        f"Если у вас сейчас в работе или в планах есть фасадные объекты — просто ответьте на это письмо "
+        f"(можно сразу прислать спецификацию или контакты отдела снабжения), и я лично подготовлю расчёт.\n\n"
+        f"С уважением,\nАндрей | {SENDER_NAME}\nПрямая почта для связи: {SENDER_EMAIL}\n"
     )
     msg.attach(MIMEText(body, "plain", "utf-8"))
 
@@ -108,6 +109,25 @@ def build_message(recipient_email: str, company_name: str, city: str) -> MIMEMul
     else:
         print(f"⚠️ [Mail.ru] Вложение не найдено: {ATTACHMENT_PATH}", flush=True)
     return msg
+
+
+def send_test_to_self() -> dict:
+    if not SENDER_PASSWORD:
+        print("❌ [Mail.ru] Ошибка: не задан SMTP_PASSWORD в файле .env!", flush=True)
+        return {"ok": False, "error": "no_password"}
+    print(f"⏳ [Mail.ru] Отправляю тестовое письмо строго себе -> {SENDER_EMAIL}...", flush=True)
+    try:
+        with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=30) as smtp:
+            smtp.login(SENDER_EMAIL, SENDER_PASSWORD)
+            msg = build_message(SENDER_EMAIL, "Тестовая строительная компания", "Хабаровск")
+            raw_bytes = msg.as_bytes()
+            smtp.sendmail(SENDER_EMAIL, [SENDER_EMAIL], raw_bytes)
+            save_to_imap_sent(raw_bytes)
+        print(f"✅ [Mail.ru] Тестовое письмо успешно доставлено только вам ({SENDER_EMAIL})! Проверьте папку Входящие.", flush=True)
+        return {"ok": True, "recipient": SENDER_EMAIL}
+    except Exception as exc:
+        print(f"❌ [Mail.ru] Ошибка тестовой отправки: {exc}", flush=True)
+        return {"ok": False, "error": str(exc)}
 
 def send_commercial_proposals(limit: int = 50, ignore_schedule: bool = True) -> dict:
     if not ignore_schedule and not _is_working_hours():

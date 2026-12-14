@@ -9303,3 +9303,15 @@ Call log:
 [16:42:07] ▶ [MAIL.RU] [СТАРТ] Отправка тестового КП только себе на почту...
 [16:42:07] ❌ [СИСТЕМА] [ОШИБКА] 8 — Тест письма ТОЛЬКО СЕБЕ на почту (проверка текста и PDF): name 'send_test_to_self' is not defined
 [16:42:07] ❌ [СИСТЕМА] [ОШИБКА] 8 — Тест письма ТОЛЬКО СЕБЕ на почту (проверка текста и PDF): name 'send_test_to_self' is not defined
+Traceback (most recent call last):
+  File "C:\Projects\builders_parser\main.py", line 20, in <module>
+    from email_sender import send_commercial_proposals, send_test_to_self
+ImportError: cannot import name 'send_test_to_self' from 'email_sender' (C:\Projects\builders_parser\email_sender.py)
+Traceback (most recent call last):
+  File "C:\Projects\builders_parser\main.py", line 20, in <module>
+    from email_sender import send_commercial_proposals, send_test_to_self
+ImportError: cannot import name 'send_test_to_self' from 'email_sender' (C:\Projects\builders_parser\email_sender.py)
+Traceback (most recent call last):
+  File "C:\Projects\builders_parser\main.py", line 20, in <module>
+    from email_sender import send_commercial_proposals, send_test_to_self
+ImportError: cannot import name 'send_test_to_self' from 'email_sender' (C:\Projects\builders_parser\email_sender.py)
