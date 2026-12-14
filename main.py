@@ -83,6 +83,9 @@ def run_action(choice: str) -> None:
     elif choice == "7":
         log_event("MAIL.RU", "СТАРТ", "Проверка SMTP/IMAP и сканирование отскоков...")
         scan_bounces_and_update_db()
+    elif choice == "8":
+        log_event("MAIL.RU", "СТАРТ", "Отправка тестового КП только себе на почту...")
+        send_test_to_self()
 
 class _GuiStream:
     def __init__(self, widget: scrolledtext.ScrolledText, orig) -> None:
@@ -153,6 +156,7 @@ def gui_menu() -> None:
         ("5", "5 — Полный конвейер РФ (2ГИС -> Карточки -> Сайты -> mail_ready)", "#7c3aed"),
         ("6", "6 — B2B Email-рассылка (Mail.ru, КП + учёт отправленных)", "#d97706"),
         ("7", "7 — Проверка почты Mail.ru и отскоков доставки (IMAP/SMTP)", "#db2777"),
+        ("8", "8 — Тест письма ТОЛЬКО СЕБЕ на почту (проверка текста и PDF)", "#4f46e5"),
     ]
     for code, label, color in actions:
         btn = tk.Button(btn_frame, text=label, bg=color, fg="#ffffff", font=("Segoe UI", 9, "bold"), relief=tk.FLAT, anchor="w", padx=12, pady=5, cursor="hand2", command=lambda c=code, t=label: _launch(c, t))
