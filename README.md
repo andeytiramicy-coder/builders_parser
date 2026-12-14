@@ -51,7 +51,6 @@ A high-speed desktop B2B lead generation and outreach suite built with **Python*
 ```text
 builders_parser/
 ├── attachments/
-│   └── КП АДВАНТАЖ.pdf
 ├── chrome_profile/
 │   ├── BrowserMetrics/
 │   │   └── BrowserMetrics-6B1E09CC-3410.pma
