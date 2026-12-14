@@ -17,7 +17,7 @@ import sqlite3
 from card_scraper import enrich_cards_playwright
 from config import DB_PATH, EXPORT_DIR, STOP_CATEGORY_WORDS
 from contacts_enricher import enrich_database
-from email_sender import send_commercial_proposals
+from email_sender import send_commercial_proposals, send_test_to_self
 from live_logger import format_status_banner, log_event, set_status_hook
 from mail_checker import scan_bounces_and_update_db
 from parser_2gis import run_2gis_parser
