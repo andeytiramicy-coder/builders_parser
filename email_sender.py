@@ -106,20 +106,19 @@ def build_message(recipient_email: str, company_name: str, city: str) -> MIMEMul
         part["Content-Disposition"] = f'attachment; filename="{ATTACHMENT_PATH.name}"'
         msg.attach(part)
     else:
-        logger.warning("Файл вложения не найден: %s", ATTACHMENT_PATH)
+        print(f"⚠️ [Mail.ru] Вложение не найдено: {ATTACHMENT_PATH}", flush=True)
     return msg
 
-
-def send_commercial_proposals(limit: int = 50, ignore_schedule: bool = False) -> dict:
+def send_commercial_proposals(limit: int = 50, ignore_schedule: bool = True) -> dict:
     if not ignore_schedule and not _is_working_hours():
         now_str = datetime.now(KHABAROVSK_TZ).strftime("%H:%M")
-        logger.info("Вне рабочего окна рассылки (сейчас %s ХБР, окно %02d:00-%02d:00)", now_str, WORK_HOUR_START, WORK_HOUR_END)
+        print(f"⚠️ [Mail.ru] Рассылка остановлена: сейчас {now_str} ХБР (вне окна {WORK_HOUR_START:02d}:00-{WORK_HOUR_END:02d}:00)", flush=True)
         return {"sent": 0, "errors": 0, "skipped": "outside_working_hours"}
     if not SENDER_PASSWORD:
-        logger.error("Не задан SMTP_PASSWORD в .env")
+        print("❌ [Mail.ru] Ошибка: не задан SMTP_PASSWORD в файле .env!", flush=True)
         return {"sent": 0, "errors": 0, "skipped": "no_password"}
     if not DB_PATH.exists():
-        logger.error("База данных не найдена: %s", DB_PATH)
+        print(f"❌ [Mail.ru] Ошибка: база данных не найдена ({DB_PATH})", flush=True)
         return {"sent": 0, "errors": 0, "skipped": "no_db"}
 
     conn = sqlite3.connect(DB_PATH)
@@ -139,19 +138,21 @@ def send_commercial_proposals(limit: int = 50, ignore_schedule: bool = False) ->
     )
     targets = cur.fetchall()
     if not targets:
-        logger.info("Нет новых компаний с email для отправки КП.")
+        print("⚠️ [Mail.ru] Нет новых компаний с email для отправки КП (проверьте базу или сбросьте ошибки).", flush=True)
         export_sent_report(conn)
         conn.close()
-        return {"sent": 0, "errors": 0}
+        return {"sent": 0, "errors": 0, "skipped": "no_targets"}
 
+    print(f"⏳ [Mail.ru] Найдено {len(targets)} компаний для рассылки. Подключаюсь к {SMTP_HOST}:{SMTP_PORT} ({SENDER_EMAIL})...", flush=True)
     sent_count = 0
     err_count = 0
     try:
         with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=30) as smtp:
             smtp.login(SENDER_EMAIL, SENDER_PASSWORD)
+            print("✅ [Mail.ru] Авторизация SMTP успешна! Начинаю отправку...", flush=True)
             for comp_id, name, city, raw_emails in targets:
                 if not ignore_schedule and not _is_working_hours():
-                    logger.info("Достигнут конец рабочего времени (18:00 ХБР), остановка рассылки.")
+                    print("⏸ [Mail.ru] Достигнут конец рабочего времени (18:00 ХБР), остановка рассылки.", flush=True)
                     break
                 recipient = raw_emails.split(",")[0].split(";")[0].strip()
                 if "@" not in recipient:
@@ -165,13 +166,16 @@ def send_commercial_proposals(limit: int = 50, ignore_schedule: bool = False) ->
                     cur.execute("UPDATE companies SET email_sent = 1, sent_at = ?, sent_error = NULL WHERE rowid = ?", (now_khv, comp_id))
                     conn.commit()
                     sent_count += 1
-                    logger.info("[%d/%d] Отправлено КП -> %s (%s, %s)", sent_count, len(targets), recipient, name, city)
+                    print(f"✅ [{sent_count}/{len(targets)}] Отправлено КП -> {recipient} ({name}, {city})", flush=True)
                     time.sleep(random.uniform(8.0, 16.0))
                 except Exception as send_err:
                     err_count += 1
                     cur.execute("UPDATE companies SET sent_error = ?, sent_at = ? WHERE rowid = ?", (str(send_err)[:200], now_khv, comp_id))
                     conn.commit()
-                    logger.error("Ошибка отправки на %s: %s", recipient, send_err)
+                    print(f"❌ [Mail.ru] Ошибка отправки на {recipient}: {send_err}", flush=True)
+    except Exception as conn_err:
+        print(f"❌ [Mail.ru] Сбой подключения к SMTP {SMTP_HOST}: {conn_err}", flush=True)
+        return {"sent": sent_count, "errors": err_count + 1, "error": str(conn_err)}
     finally:
         export_sent_report(conn)
         conn.close()
