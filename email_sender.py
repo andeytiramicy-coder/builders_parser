@@ -35,11 +35,9 @@ KHABAROVSK_TZ = timezone(timedelta(hours=10))
 WORK_HOUR_START = 10
 WORK_HOUR_END = 18
 
-
 def _is_working_hours() -> bool:
     now_khv = datetime.now(KHABAROVSK_TZ)
     return WORK_HOUR_START <= now_khv.hour < WORK_HOUR_END
-
 
 def _ensure_sent_columns(conn: sqlite3.Connection) -> None:
     cur = conn.cursor()
@@ -53,7 +51,6 @@ def _ensure_sent_columns(conn: sqlite3.Connection) -> None:
         cur.execute("ALTER TABLE companies ADD COLUMN sent_error TEXT")
     conn.commit()
 
-
 def _find_sent_folder(imap: imaplib.IMAP4_SSL) -> str:
     typ, folders = imap.list()
     if typ == "OK" and folders:
@@ -64,7 +61,6 @@ def _find_sent_folder(imap: imaplib.IMAP4_SSL) -> str:
                 if len(parts) == 2:
                     return parts[1].strip()
     return '"&BB4EQgQ,BEAEMAQyBDsENQQ9BD0ESwQ1-"'
-
 
 def save_to_imap_sent(raw_message: bytes) -> bool:
     if not SENDER_PASSWORD:
@@ -78,30 +74,57 @@ def save_to_imap_sent(raw_message: bytes) -> bool:
     except Exception:
         return False
 
-
 def build_message(recipient_email: str, company_name: str, city: str) -> MIMEMultipart:
     msg = MIMEMultipart()
     msg["From"] = formataddr((str(Header(SENDER_NAME, "utf-8")), SENDER_EMAIL))
     msg["To"] = recipient_email
-    msg["Reply-To"] = SENDER_EMAIL
-    subject = f"Поставка комплектующих для навесных фасадов (НВФ) — для {company_name} ({city})"
+    msg["Reply-To"] = "advantaz@mail.ru"
+    subject = f"Проектирование и поставка комплектующих для навесных фасадных систем (A-SYS) — {company_name}"
     msg["Subject"] = str(Header(subject, "utf-8"))
     msg["Date"] = formatdate(localtime=True)
     msg["Message-ID"] = make_msgid(domain=SENDER_EMAIL.split("@")[-1])
 
     body = (
-        f"Добрый день, коллеги из {company_name}!\n\n"
-        f"Меня зовут Андрей, представляю ГК «Дальневосточный фасад» (г. Хабаровск). "
-        f"Мы производим и поставляем сертифицированные комплектующие и подсистемы для навесных вентилируемых фасадов (НВФ) "
-        f"на строительные объекты в г. {city}.\n\n"
-        f"Подробный прайс и технические решения прикрепил во вложении (PDF).\n"
-        f"Если у вас сейчас в работе или в планах есть фасадные объекты — просто ответьте на это письмо "
-        f"(можно сразу прислать спецификацию или контакты отдела снабжения), и я лично подготовлю расчёт.\n\n"
-        f"С уважением,\nАндрей | {SENDER_NAME}\nПрямая почта для связи: {SENDER_EMAIL}\n"
+        f"Добрый день, коллеги ({company_name})!\n\n"
+        "Проектирование и поставка комплектующих для навесных фасадных систем\n"
+        "Группа компаний «Дальневосточный фасад»\n\n"
+        "Фасадные решения для современных строительных проектов\n"
+        "Предлагаем сотрудничество в области проектирования и комплектации объектов навесными фасадными системами.\n\n"
+        "Мы объединяем проектные услуги и поставку комплектующих для фасадных подсистем, помогая строительным компаниям "
+        "организовать процесс комплектации объектов и подобрать решения с учётом проектных требований.\n\n"
+        "Наше направление — собственная фасадная система Advanced-System (A-SYS) и комплектующие для устройства навесных фасадов.\n\n"
+        "Наши направления работы:\n"
+        "1. Проектирование фасадных систем\n"
+        "- Разработка базовых проектов фасадных систем.\n"
+        "- Проработка конструктивных решений в соответствии с исходными данными объекта.\n"
+        "- Подготовка проектной документации для дальнейшей реализации фасадных работ.\n\n"
+        "2. Расчёт облицовочных материалов\n"
+        "- Расчёт раскроя облицовочного материала.\n"
+        "- Подготовка расчётных данных для планирования комплектации объекта.\n"
+        "- Снижение риска ошибок при определении потребности в материалах за счёт предварительной проработки раскладки.\n\n"
+        "3. Поставка комплектующих для фасадных подсистем\n"
+        "- Кронштейны различных типоразмеров, вертикальные и межэтажные профили, элементы подсистемы Advanced-System (A-SYS) из оцинкованной стали с полимерным покрытием.\n\n"
+        "4. Комплектация объектов\n"
+        "Подбираем состав поставки с учётом проектных решений, спецификаций и потребностей строительного объекта. Условия поставки согласовываются индивидуально.\n\n"
+        "Почему стоит сотрудничать с нами:\n"
+        "- Комплексный подход: проектирование, расчёт раскроя и поставка комплектующих в одном окне.\n"
+        "- Собственная фасадная система Advanced-System (A-SYS) и подбор под конкретный объект.\n"
+        "- Работаем с застройщиками, подрядчиками, фасадными организациями и проектировщиками на индивидуальных условиях.\n\n"
+        "География сотрудничества:\n"
+        "Регионы России и страны ближнего зарубежья (Казахстан, Узбекистан, Республика Татарстан, ДНР, ЛНР и другие регионы по согласованию). "
+        "Производство расположено в Екатеринбурге.\n\n"
+        "Опыт реализации объектов:\n"
+        "ЖК «Восточный луч», ЖК «Амурский», ЖК «Голландский квартал», ЖК «Шилкинский», ЖК «Фьорд», "
+        "таунхаус-квартал «Культура.Клуб», ЖК «Андерсен», ЖК «Берег. Просторы», ЖК «Победа».\n\n"
+        "Предлагаем обсудить сотрудничество:\n"
+        "1. Направьте проектную документацию, спецификацию или исходные данные объекта.\n"
+        "2. Определим необходимый состав проектных услуг и комплектующих.\n"
+        "3. Подготовим индивидуальное коммерческое предложение с учётом объёма и условий поставки.\n\n"
+        "Для обратной связи пишите на advantaz@mail.ru\n"
     )
     msg.attach(MIMEText(body, "plain", "utf-8"))
 
-    if ATTACHMENT_PATH.exists():
+if ATTACHMENT_PATH.exists():
         with open(ATTACHMENT_PATH, "rb") as f:
             part = MIMEApplication(f.read(), Name=ATTACHMENT_PATH.name)
         part["Content-Disposition"] = f'attachment; filename="{ATTACHMENT_PATH.name}"'
@@ -109,7 +132,6 @@ def build_message(recipient_email: str, company_name: str, city: str) -> MIMEMul
     else:
         print(f"⚠️ [Mail.ru] Вложение не найдено: {ATTACHMENT_PATH}", flush=True)
     return msg
-
 
 def send_test_to_self() -> dict:
     if not SENDER_PASSWORD:
@@ -200,7 +222,6 @@ def send_commercial_proposals(limit: int = 50, ignore_schedule: bool = True) -> 
         export_sent_report(conn)
         conn.close()
     return {"sent": sent_count, "errors": err_count}
-
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
