@@ -156,6 +156,15 @@ def send_commercial_proposals(limit: int = 50, ignore_schedule: bool = True) -> 
     conn = sqlite3.connect(DB_PATH)
     _ensure_sent_columns(conn)
     cur = conn.cursor()
+
+    cur.execute("SELECT email FROM companies WHERE email_sent = 1 AND email IS NOT NULL")
+    already_sent_emails: set[str] = set()
+    for (em_str,) in cur.fetchall():
+        for part in str(em_str).replace(";", ",").split(","):
+            clean_em = part.strip().lower()
+            if "@" in clean_em:
+                already_sent_emails.add(clean_em)
+
     cur.execute(
         """
         SELECT rowid, name, city, email
@@ -175,7 +184,7 @@ def send_commercial_proposals(limit: int = 50, ignore_schedule: bool = True) -> 
         conn.close()
         return {"sent": 0, "errors": 0, "skipped": "no_targets"}
 
-    print(f"⏳ [Mail.ru] Найдено {len(targets)} компаний для рассылки. Подключаюсь к {SMTP_HOST}:{SMTP_PORT} ({SENDER_EMAIL})...", flush=True)
+    print(f"⏳ [Mail.ru] Найдено {len(targets)} записей (уникальных отправленных ранее: {len(already_sent_emails)}). Подключаюсь к {SMTP_HOST}:{SMTP_PORT}...", flush=True)
     sent_count = 0
     err_count = 0
     try:
@@ -187,14 +196,21 @@ def send_commercial_proposals(limit: int = 50, ignore_schedule: bool = True) -> 
                     print("⏸ [Mail.ru] Достигнут конец рабочего времени (18:00 ХБР), остановка рассылки.", flush=True)
                     break
                 recipient = raw_emails.split(",")[0].split(";")[0].strip()
-                if "@" not in recipient:
+                rec_low = recipient.lower()
+                if "@" not in rec_low:
                     continue
                 now_khv = datetime.now(KHABAROVSK_TZ).strftime("%Y-%m-%d %H:%M:%S")
+                if rec_low in already_sent_emails:
+                    cur.execute("UPDATE companies SET sent_error = 'Дубликат email (уже отправлено ранее)', sent_at = ? WHERE rowid = ?", (now_khv, comp_id))
+                    conn.commit()
+                    print(f"⏭ [Mail.ru] Пропуск дубликата -> {recipient} ({name})", flush=True)
+                    continue
                 try:
                     msg = build_message(recipient, name or "Партнёр", city or "")
                     raw_bytes = msg.as_bytes()
                     smtp.sendmail(SENDER_EMAIL, [recipient], raw_bytes)
                     save_to_imap_sent(raw_bytes)
+                    already_sent_emails.add(rec_low)
                     cur.execute("UPDATE companies SET email_sent = 1, sent_at = ?, sent_error = NULL WHERE rowid = ?", (now_khv, comp_id))
                     conn.commit()
                     sent_count += 1
