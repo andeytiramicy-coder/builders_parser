@@ -1,16 +1,28 @@
-# Builders Parser
+# Builders Parser — B2B Data Pipeline & Outreach Suite
 
-High-throughput B2B construction directory scraper with data normalization, deduplication, and Excel/CSV export.
+![Stack](https://shields.ioPython-ETL-3776AB?logo=python&logoColor=white) ![Type](https://shields.ioExport-XLSX_CSV-217346) ![Build](https://shields.iobuild-passing-brightgreen)
 
-![Stack](https://shields.ioPython-ETL-3776AB)
-![Module](https://shields.ioExport-XLSX_CSV-217346)
+Automated B2B directory extraction and contact enrichment pipeline with DNS/MX validation and structured Excel/CSV export.
 
-> ???? **English** | ???? [??????? ??????](README.ru.md)
+## Key Features
 
-## Quick Start (Python / ETL)
+- **Two-Stage Enrichment** — extracts directory records and crawls company websites.
+- **MX Mail Verification** — validates domain mail exchangers before export.
+- **Clean Reporting** — deduplicated Excel and CSV output pipelines.
+
+## System Architecture
+
+| Module | Responsibility |
+| :--- | :--- |
+| `main.py` | Pipeline orchestrator and desktop runner |
+| `parsers/` | Multi-region directory extractors |
+| `contacts_enricher.py` | Async website crawler and DNS/MX validator |
+| `storage.py` | SQLite deduplication and state persistence |
+
+## Quick Start
 
 ```bash
-git clone https://github.comandeytiramicy-coder/builders_parser.git
+git clone https://github.combuilders_parser.git
 cd builders_parser
 python main.py
 ```
