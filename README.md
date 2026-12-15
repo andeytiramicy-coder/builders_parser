@@ -1,9 +1,9 @@
 # Builders Parser & Automated Outreach Suite
 
-![Python](https://shields.io)
-![Playwright](https://shields.io)
-![SQLite](https://shields.io)
-![Outreach](https://shields.io)
+![Python](https://img.shields.io/badge/builders_parser-active-2EA043)
+![Playwright](https://img.shields.io/badge/builders_parser-active-2EA043)
+![SQLite](https://img.shields.io/badge/builders_parser-active-2EA043)
+![Outreach](https://img.shields.io/badge/builders_parser-active-2EA043)
 
 > **End-to-end B2B lead intelligence and outreach automation engine** designed for the construction, renovation, and building materials sectors. Combines resilient multi-source directory scraping, domain infrastructure verification, and personalized multi-account SMTP/IMAP email campaigns.
 
