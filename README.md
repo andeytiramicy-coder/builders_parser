@@ -300,6 +300,8 @@ builders_parser/
 │   ├── builders_20261210_152434.xlsx
 │   ├── builders_20261213_125849.xlsx
 │   ├── builders_20261214_144018.xlsx
+│   ├── mail_ready.csv
+│   ├── mail_ready.xlsx
 │   ├── preview.csv
 │   └── preview.xlsx
 ├── builders.csv
@@ -323,5 +325,6 @@ builders_parser/
 ├── requirements.txt
 ├── reset_tashkent.py
 ├── run.log
+├── sent_report.xlsx
 └── storage.py
 ```
